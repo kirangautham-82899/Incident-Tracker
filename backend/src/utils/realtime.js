@@ -13,8 +13,8 @@ import { supabaseConfigured } from './mediaStorage.js';
  *   Realtime. Browsers can only listen (see the policy in db/schema.sql).
  * - Socket.IO (local development, long-running hosts).
  */
-export const STAFF_ROOM = 'staff';
-export const LIVE_TOPIC = 'live';
+const STAFF_ROOM = 'staff';
+const LIVE_TOPIC = 'live';
 const SIGNAL_TIMEOUT_MS = 3000;
 
 // The key is sent to every browser, so never hand out a server key by mistake

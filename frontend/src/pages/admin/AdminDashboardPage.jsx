@@ -1,11 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import DispatchConsole from '../../components/admin/DispatchConsole';
 import UserManagement from '../../components/admin/UserManagement';
 import AnalyticsPanel from '../../components/analytics/AnalyticsPanel';
 import useAuthStore from '../../stores/authStore';
-import api from '../../utils/api';
-import socketService from '../../utils/socket';
+import { useStats } from '../../utils/useStats';
 import { formatHours } from '../../utils/helpers';
 import { Container, PageHeader, RoleTag, Stat, StatRow, Tabs } from '../../components/ui';
 import { AnimatedNumber, EASE, PageTransition } from '../../components/ui/motion';
@@ -14,19 +13,7 @@ const AdminDashboardPage = () => {
     const { user } = useAuthStore();
     const isAdmin = user?.role === 'admin';
     const [tab, setTab] = useState('dispatch');
-    const [stats, setStats] = useState(null);
-
-    const loadStats = useCallback(() => {
-        api.get('/analytics/stats').then(res => setStats(res.data.data)).catch(() => {});
-    }, []);
-
-    useEffect(() => {
-        loadStats();
-        let timer;
-        const schedule = () => { clearTimeout(timer); timer = setTimeout(loadStats, 800); };
-        const offs = ['incident_created', 'incident_updated', 'incident_verified', 'incident_deleted', 'data_refresh'].map(e => socketService.on(e, schedule));
-        return () => { clearTimeout(timer); offs.forEach(off => off()); };
-    }, [loadStats]);
+    const stats = useStats();
 
     const tabs = [
         { value: 'dispatch', label: 'Dispatch queue' },

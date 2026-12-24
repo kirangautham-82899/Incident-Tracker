@@ -22,8 +22,7 @@ const ContactPage = lazy(() => import('./pages/ContactPage'));
 import useAuthStore from './stores/authStore';
 import useIncidentStore from './stores/incidentStore';
 import socketService from './utils/socket';
-import notificationService from './utils/notificationService';
-import { isStaff, STATUS_LABELS } from './utils/constants';
+import { STATUS_LABELS } from './utils/constants';
 import { sameId } from './utils/helpers';
 
 // Requires a logged-in user; optionally restricted to roles
@@ -40,7 +39,7 @@ const ProtectedRoute = ({ children, roles }) => {
   return children;
 };
 
-// Keeps the incident store and notifications in sync with the server
+// Keeps the incident store in sync with the server and announces changes
 const useRealtime = () => {
   const token = useAuthStore((s) => s.token);
   const refreshUser = useAuthStore((s) => s.refreshUser);
@@ -64,25 +63,18 @@ const useRealtime = () => {
       toast(`New ${incident.severity} ${incident.type} incident: ${incident.title}`, {
         icon: urgent ? '🚨' : '📍'
       });
-      if (urgent || isStaff(me())) notificationService.notifyNewIncident(incident);
     });
 
-    const offUpdated = socketService.on('incident_updated', (incident) => {
+    const onChanged = (incident) => {
       const previous = useIncidentStore.getState().incidents.find(i => i._id === incident._id);
       updateIncident(incident);
       // Tell the reporter when their incident's status changes
       if (previous && previous.status !== incident.status && sameId(incident.reporter?.userId, me())) {
         toast(`Your report "${incident.title}" is now ${STATUS_LABELS[incident.status]}`, { icon: '🔄' });
-        notificationService.notifyStatusUpdate(incident, incident.status);
       }
-    });
-
-    const offVerified = socketService.on('incident_verified', (incident) => {
-      updateIncident(incident);
-      if (sameId(incident.reporter?.userId, me())) {
-        notificationService.notifyVerification(incident);
-      }
-    });
+    };
+    const offUpdated = socketService.on('incident_updated', onChanged);
+    const offVerified = socketService.on('incident_verified', onChanged);
 
     const offDeleted = socketService.on('incident_deleted', ({ _id }) => removeIncident(_id));
 

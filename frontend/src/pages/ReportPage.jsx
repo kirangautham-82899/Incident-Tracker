@@ -1,4 +1,3 @@
-import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import IncidentReportForm from '../components/incident/IncidentReportForm';
 import { Container, PageHeader } from '../components/ui';

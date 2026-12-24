@@ -7,8 +7,7 @@ import {
     SEVERITY_COLORS, STATUS_COLORS, SEVERITY_LABELS, STATUS_LABELS, ROLE_COLORS, TYPE_COLORS, TYPE_LABELS
 } from '../../utils/constants';
 
-const cx = (...c) => c.filter(Boolean).join(' ');
-export { cx };
+export const cx = (...c) => c.filter(Boolean).join(' ');
 
 /* ---------- Buttons ---------- */
 
@@ -26,7 +25,7 @@ const BUTTON_SIZES = {
 };
 
 export const Button = React.forwardRef(({
-    as, to, href, variant = 'primary', size = 'md', loading = false, className = '', children, disabled, ...props
+    to, variant = 'primary', size = 'md', loading = false, className = '', children, disabled, ...props
 }, ref) => {
     const classes = cx(
         'inline-flex select-none items-center justify-center whitespace-nowrap rounded-full font-medium',
@@ -41,12 +40,10 @@ export const Button = React.forwardRef(({
         </>
     );
     if (to) return <Link ref={ref} to={to} className={classes} {...props}>{content}</Link>;
-    if (href) return <a ref={ref} href={href} className={classes} {...props}>{content}</a>;
-    const Comp = as || 'button';
     return (
-        <Comp ref={ref} className={classes} disabled={disabled || loading} type={props.type || 'button'} {...props}>
+        <button ref={ref} type="button" className={classes} disabled={disabled || loading} {...props}>
             {content}
-        </Comp>
+        </button>
     );
 });
 Button.displayName = 'Button';
@@ -73,7 +70,7 @@ export const Dot = ({ color, pulse = false, className = '' }) => (
 );
 
 // Text badge with a coloured dot: no box, just colour + weight
-export const Tag = ({ color, children, pulse, className = '' }) => (
+const Tag = ({ color, children, pulse, className = '' }) => (
     <span className={cx('inline-flex items-center gap-1.5 text-[13px] font-medium', className)} style={{ color }}>
         <Dot color={color} pulse={pulse} />
         <span>{children}</span>
@@ -157,8 +154,8 @@ export const PageHeader = ({ eyebrow, title, accent, description, actions, class
 );
 
 // Section separated by a hairline rule; optional side heading
-export const Section = ({ title, description, aside, className = '', children, id }) => (
-    <section id={id} className={cx('border-t border-line py-10', className)}>
+export const Section = ({ title, description, aside, className = '', children }) => (
+    <section className={cx('border-t border-line py-10', className)}>
         {(title || aside) && (
             <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
                 <div>

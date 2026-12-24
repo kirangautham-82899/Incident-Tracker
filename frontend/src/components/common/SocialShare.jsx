@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link2, Share2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { IconButton } from '../ui';

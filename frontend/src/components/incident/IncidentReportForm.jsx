@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Crosshair, Sparkles, ArrowRight, AlertTriangle } from 'lucide-react';
@@ -7,12 +7,14 @@ import useIncidentStore from '../../stores/incidentStore';
 import useAuthStore from '../../stores/authStore';
 import { INCIDENT_TYPE_OPTIONS, SEVERITY_OPTIONS, SEVERITY_COLORS, TYPE_LABELS } from '../../utils/constants';
 import { getCurrentLocation, formatCoordinates } from '../../utils/helpers';
-import { generateInsights } from '../../utils/aiAnalysis';
+import { analyzeReport } from '../../utils/aiAnalysis';
 import MediaUpload from '../common/MediaUpload';
 import VoiceInput from '../common/VoiceInput';
 import LocationPicker from '../map/LocationPicker';
 import { Button, Field, Input, Segmented, Textarea, cx } from '../ui';
 import { EASE } from '../ui/motion';
+
+const MAX_DESCRIPTION = 1000;
 
 const emptyForm = (user) => ({
     type: '',
@@ -51,23 +53,19 @@ const IncidentReportForm = ({ onClose, onSubmitted }) => {
     const [severityTouched, setSeverityTouched] = useState(false);
     const [isGettingLocation, setIsGettingLocation] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
-    const [aiInsights, setAiInsights] = useState(null);
     const [errors, setErrors] = useState({});
 
     const update = (patch) => setFormData(prev => ({ ...prev, ...patch }));
 
-    // Keyword analysis of the description suggests a type and severity
-    useEffect(() => {
-        if (formData.description.trim().length > 15) {
-            const insights = generateInsights({ ...formData, createdAt: new Date(), verificationCount: 0 });
-            setAiInsights(insights);
-            if (!severityTouched && insights.urgency) {
-                setFormData(prev => ({ ...prev, severity: insights.urgency }));
-            }
-        } else {
-            setAiInsights(null);
-        }
-    }, [formData.description, formData.type]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Suggests a category and severity from the description
+    const analysis = analyzeReport(formData);
+
+    // change: (current description) => new description
+    const setDescription = (change) => setFormData(prev => {
+        const description = change(prev.description).slice(0, MAX_DESCRIPTION);
+        const suggested = severityTouched ? null : analyzeReport({ ...prev, description });
+        return { ...prev, description, severity: suggested?.urgency || prev.severity };
+    });
 
     const setCoordinates = (coordinates) => {
         setFormData(prev => ({ ...prev, location: { ...prev.location, coordinates } }));
@@ -126,8 +124,6 @@ const IncidentReportForm = ({ onClose, onSubmitted }) => {
         }
     };
 
-    const suggestion = aiInsights?.suggestedType && aiInsights.suggestedType !== formData.type ? aiInsights.suggestedType : null;
-
     return (
         <form onSubmit={handleSubmit} noValidate>
             <Step n="01" title="What happened?" hint="Pick the closest category." error={errors.type}>
@@ -177,16 +173,16 @@ const IncidentReportForm = ({ onClose, onSubmitted }) => {
                             rows={5}
                             placeholder="Describe the situation, people affected, hazards…"
                             value={formData.description}
-                            onChange={(e) => update({ description: e.target.value })}
+                            onChange={(e) => setDescription(() => e.target.value)}
                         />
                         <div className="flex items-center justify-between pt-1">
-                            <VoiceInput onTranscript={(text) => setFormData(prev => ({ ...prev, description: prev.description ? `${prev.description} ${text}` : text }))} />
-                            <span className="font-mono text-[12px] text-ink-faint">{formData.description.length}/1000</span>
+                            <VoiceInput onTranscript={(text) => setDescription(current => (current ? `${current} ${text}` : text))} />
+                            <span className="font-mono text-[12px] text-ink-faint">{formData.description.length}/{MAX_DESCRIPTION}</span>
                         </div>
                     </Field>
 
                     <AnimatePresence>
-                        {aiInsights && (aiInsights.insights.length > 0 || suggestion) && (
+                        {analysis && (analysis.notes.length > 0 || analysis.suggestedType) && (
                             <motion.div
                                 initial={{ opacity: 0, height: 0 }}
                                 animate={{ opacity: 1, height: 'auto' }}
@@ -197,12 +193,10 @@ const IncidentReportForm = ({ onClose, onSubmitted }) => {
                                 <div className="flex gap-3 border-l-2 border-signal pl-4">
                                     <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-signal" />
                                     <div className="space-y-1.5 text-sm text-ink-soft">
-                                        {aiInsights.insights.filter(i => !i.includes('Suggested type')).map((insight, idx) => (
-                                            <p key={idx}>{insight.replace(/^[^\w]+/u, '')}</p>
-                                        ))}
-                                        {suggestion && (
-                                            <button type="button" onClick={() => update({ type: suggestion })} className="link-underline font-medium text-ink">
-                                                Sounds like {TYPE_LABELS[suggestion]?.toLowerCase()} — use that category
+                                        {analysis.notes.map(note => <p key={note}>{note}</p>)}
+                                        {analysis.suggestedType && (
+                                            <button type="button" onClick={() => update({ type: analysis.suggestedType })} className="link-underline font-medium text-ink">
+                                                Sounds like {TYPE_LABELS[analysis.suggestedType].toLowerCase()} — use that category
                                             </button>
                                         )}
                                     </div>
@@ -213,7 +207,7 @@ const IncidentReportForm = ({ onClose, onSubmitted }) => {
                 </div>
             </Step>
 
-            <Step n="03" title="How serious?" hint={!severityTouched && aiInsights ? 'Suggested from your description.' : 'Your best guess is fine.'}>
+            <Step n="03" title="How serious?" hint={!severityTouched && analysis ? 'Suggested from your description.' : 'Your best guess is fine.'}>
                 <Segmented
                     options={SEVERITY_OPTIONS}
                     value={formData.severity}

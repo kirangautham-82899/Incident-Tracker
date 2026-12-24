@@ -40,11 +40,6 @@
 }
 
 @layer components {
-  /* Thin rule used everywhere instead of card borders */
-  .hairline {
-    @apply border-line;
-  }
-
   /* Text inputs share one quiet style: underline-free, soft fill, ink focus ring */
   .field {
     @apply w-full rounded-lg bg-paper-deep/70 px-3.5 py-2.5 text-[15px] text-ink placeholder:text-ink-faint

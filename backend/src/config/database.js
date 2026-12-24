@@ -25,7 +25,7 @@ let pool = null;
 const needsSsl = (url) =>
     !/localhost|127\.0\.0\.1/.test(url) && !/sslmode=disable/.test(url);
 
-export const getPool = () => {
+const getPool = () => {
     if (!pool) {
         const connectionString = process.env.DATABASE_URL;
         if (!connectionString) {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useInView, useMotionValue, useSpring, useReducedMotion } from 'motion/react';
 
 export const EASE = [0.22, 1, 0.36, 1];
@@ -21,7 +21,7 @@ export const PageTransition = ({ children, className = '' }) => (
  * view or already scrolled past is shown, so content is never left invisible
  * when the user jumps (anchor links, fast scroll, back navigation).
  */
-export const useRevealed = (offset = 60) => {
+const useRevealed = (offset = 60) => {
     const ref = useRef(null);
     const [shown, setShown] = useState(false);
 

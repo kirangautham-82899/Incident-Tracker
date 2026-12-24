@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ArrowUpRight, Mail, ShieldAlert, Siren } from 'lucide-react';
 import { Button, Container, Field, Input, PageHeader, Select, Textarea } from '../components/ui';
 import { PageTransition, Reveal } from '../components/ui/motion';

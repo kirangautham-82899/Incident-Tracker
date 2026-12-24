@@ -77,12 +77,9 @@ const useAuthStore = create(
 
             logout: () => {
                 localStorage.removeItem('token');
-                localStorage.removeItem('user');
                 set({ user: null, token: null, isAuthenticated: false, error: null });
                 socketService.connect(null);
-            },
-
-            clearError: () => set({ error: null })
+            }
         }),
         {
             name: 'auth-storage',

@@ -1,4 +1,3 @@
-import React from 'react';
 import AnalyticsPanel from '../components/analytics/AnalyticsPanel';
 import { Container, PageHeader } from '../components/ui';
 import { PageTransition } from '../components/ui/motion';

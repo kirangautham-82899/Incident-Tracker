@@ -80,11 +80,7 @@ class SocketService {
     on(event, callback) {
         if (!this.listeners.has(event)) this.listeners.set(event, new Set());
         this.listeners.get(event).add(callback);
-        return () => this.off(event, callback);
-    }
-
-    off(event, callback) {
-        this.listeners.get(event)?.delete(callback);
+        return () => this.listeners.get(event).delete(callback);
     }
 
     dispatchLocal(event, data) {
@@ -98,6 +94,22 @@ class SocketService {
 }
 
 const socketService = new SocketService();
+
+const CHANGE_EVENTS = ['incident_created', 'incident_updated', 'incident_verified', 'incident_deleted', 'data_refresh'];
+
+// Calls back once, shortly after any burst of incident changes. Returns a cleanup function.
+export const onIncidentChange = (callback, delay) => {
+    let timer;
+    const schedule = () => {
+        clearTimeout(timer);
+        timer = setTimeout(callback, delay);
+    };
+    const offs = CHANGE_EVENTS.map(event => socketService.on(event, schedule));
+    return () => {
+        clearTimeout(timer);
+        offs.forEach(off => off());
+    };
+};
 
 // Re-renders when the live connection goes up or down
 export const useLiveConnected = () => useSyncExternalStore(

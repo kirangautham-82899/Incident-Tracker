@@ -1,28 +1,18 @@
-import React, { useEffect, useState } from 'react';
 import { Plus, Map as MapIcon, FileDown } from 'lucide-react';
 import IncidentList from '../components/incident/IncidentList';
 import LiveChat from '../components/common/LiveChat';
 import SafetyCheck from '../components/common/SafetyCheck';
 import useAuthStore from '../stores/authStore';
 import api from '../utils/api';
-import socketService, { useLiveConnected } from '../utils/socket';
+import { useLiveConnected } from '../utils/socket';
+import { useStats } from '../utils/useStats';
 import { Button, Container, Dot, PageHeader, Stat, StatRow } from '../components/ui';
 import { AnimatedNumber, PageTransition } from '../components/ui/motion';
 
 const DashboardPage = () => {
     const { user, isAuthenticated } = useAuthStore();
-    const [stats, setStats] = useState(null);
+    const stats = useStats();
     const isLive = useLiveConnected();
-
-    // Headline numbers come from the server so they cover all incidents
-    useEffect(() => {
-        let timer;
-        const load = () => api.get('/analytics/stats').then(res => setStats(res.data.data)).catch(() => {});
-        const schedule = () => { clearTimeout(timer); timer = setTimeout(load, 800); };
-        load();
-        const offs = ['incident_created', 'incident_updated', 'incident_verified', 'incident_deleted', 'data_refresh'].map(e => socketService.on(e, schedule));
-        return () => { clearTimeout(timer); offs.forEach(off => off()); };
-    }, []);
 
     const exportPdf = async () => {
         const [{ generateDashboardPDF }, res] = await Promise.all([

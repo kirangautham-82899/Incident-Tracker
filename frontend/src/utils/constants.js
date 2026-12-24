@@ -1,4 +1,4 @@
-export const INCIDENT_TYPES = {
+const INCIDENT_TYPES = {
     ACCIDENT: 'accident',
     FIRE: 'fire',
     MEDICAL: 'medical',
@@ -7,7 +7,7 @@ export const INCIDENT_TYPES = {
     OTHER: 'other'
 };
 
-export const INCIDENT_STATUS = {
+const INCIDENT_STATUS = {
     REPORTED: 'reported',
     VERIFIED: 'verified',
     IN_PROGRESS: 'in-progress',
@@ -17,14 +17,14 @@ export const INCIDENT_STATUS = {
 
 export const OPEN_STATUSES = [INCIDENT_STATUS.REPORTED, INCIDENT_STATUS.VERIFIED, INCIDENT_STATUS.IN_PROGRESS];
 
-export const SEVERITY_LEVELS = {
+const SEVERITY_LEVELS = {
     LOW: 'low',
     MEDIUM: 'medium',
     HIGH: 'high',
     CRITICAL: 'critical'
 };
 
-export const STAFF_ROLES = ['admin', 'responder'];
+const STAFF_ROLES = ['admin', 'responder'];
 export const isStaff = (user) => Boolean(user && STAFF_ROLES.includes(user.role));
 
 // Must match backend AUTO_VERIFY_THRESHOLD
@@ -49,7 +49,7 @@ export const SEVERITY_OPTIONS = [
     { value: SEVERITY_LEVELS.CRITICAL, label: 'Critical' }
 ];
 
-export const STATUS_OPTIONS = [
+const STATUS_OPTIONS = [
     { value: INCIDENT_STATUS.REPORTED, label: 'Reported' },
     { value: INCIDENT_STATUS.VERIFIED, label: 'Verified' },
     { value: INCIDENT_STATUS.IN_PROGRESS, label: 'In progress' },

@@ -28,7 +28,7 @@ const SELECT = `
     left join incidents d on d.id = i.duplicate_of`;
 
 // Row -> API JSON (keeps the shape the frontend was built against)
-export const toIncidentJSON = (row) => row && ({
+const toIncidentJSON = (row) => row && ({
     _id: row.id,
     id: row.id,
     type: row.type,
