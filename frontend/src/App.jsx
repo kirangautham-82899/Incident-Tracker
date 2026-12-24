@@ -86,13 +86,19 @@ const useRealtime = () => {
 
     const offDeleted = socketService.on('incident_deleted', ({ _id }) => removeIncident(_id));
 
-    // Fallback when the live connection is unavailable (e.g. serverless API host):
-    // poll the current list so the feed, map and console still update.
+    const refreshAll = () => {
+      useIncidentStore.getState().refresh();
+      socketService.dispatchLocal('data_refresh'); // stats, analytics, comments and chat reload too
+    };
+    const offSync = socketService.on('sync', refreshAll);
+
+    // Poll every 20 s while the live connection is down, and every 2 minutes
+    // otherwise in case a live update was missed
+    let ticks = 0;
     const poll = setInterval(() => {
-      if (!socketService.connected && document.visibilityState === 'visible') {
-        useIncidentStore.getState().refresh();
-        socketService.dispatchLocal('data_refresh'); // stats/analytics panels reload too
-      }
+      ticks += 1;
+      if (document.visibilityState !== 'visible') return;
+      if (!socketService.connected || ticks % 6 === 0) refreshAll();
     }, 20000);
 
     return () => {
@@ -100,6 +106,7 @@ const useRealtime = () => {
       offUpdated();
       offVerified();
       offDeleted();
+      offSync();
       clearInterval(poll);
     };
   }, []);

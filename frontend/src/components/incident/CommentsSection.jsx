@@ -19,10 +19,12 @@ const CommentsSection = ({ incidentId }) => {
 
     useEffect(() => {
         let cancelled = false;
-        api.get(`/incidents/${incidentId}/comments`)
+        // A failed load keeps the comments already shown
+        const load = () => api.get(`/incidents/${incidentId}/comments`)
             .then(res => { if (!cancelled) setComments(res.data.data || []); })
-            .catch(() => { if (!cancelled) setComments([]); })
+            .catch(() => {})
             .finally(() => { if (!cancelled) setIsFetching(false); });
+        load();
 
         // Live comments (when real-time is available)
         socketService.emit('join_incident', incidentId);
@@ -30,6 +32,10 @@ const CommentsSection = ({ incidentId }) => {
             if (comment.incidentId !== incidentId) return;
             setComments(prev => (prev.some(c => c._id === comment._id) ? prev : [comment, ...prev]));
         });
+        const offChanged = socketService.on('comments_changed', (change) => {
+            if (change.incidentId === incidentId) load();
+        });
+        const offRefresh = socketService.on('data_refresh', load);
         const offDeleted = socketService.on('comment_deleted', ({ _id }) => setComments(prev => prev.filter(c => c._id !== _id)));
 
         return () => {
@@ -37,6 +43,8 @@ const CommentsSection = ({ incidentId }) => {
             socketService.emit('leave_incident', incidentId);
             offAdded();
             offDeleted();
+            offChanged();
+            offRefresh();
         };
     }, [incidentId]);
 

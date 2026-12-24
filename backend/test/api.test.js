@@ -428,3 +428,103 @@ test('database TLS verifies the server when a CA certificate is set', async () =
     assert.equal(sslConfig('postgres://x@localhost/db', 'CA'), false);
     assert.deepEqual(sslConfig('postgres://x@db.example/db', 'A\\nB'), { ca: 'A\nB', rejectUnauthorized: true });
 });
+
+test('chat: public to read, login to post, own or admin to delete', async () => {
+    assert.equal((await call('POST', '/api/chat', { body: { text: 'hi' } })).status, 401);
+    const sent = await call('POST', '/api/chat', { token: citizen.token, body: { text: 'Road is clear now', sender: { name: 'Fake', role: 'admin' } } });
+    assert.equal(sent.status, 201, JSON.stringify(sent.body));
+    assert.deepEqual(sent.body.data[0].sender, { _id: citizen.user._id, name: 'Citizen One', role: 'citizen' });
+    const question = await call('POST', '/api/chat', { token: citizen.token, body: { text: 'How do I report?' } });
+    assert.equal(question.body.data[1].sender.role, 'bot');
+    assert.equal((await call('POST', '/api/chat', { token: citizen.token, body: { text: 'x'.repeat(501) } })).status, 400);
+
+    const list = await call('GET', '/api/chat');
+    assert.equal(list.body.data.length, 3);
+    assert.equal(list.body.data[0].text, 'Road is clear now');
+    assert.equal(list.body.data[2].sender.role, 'bot');
+
+    const id = sent.body.data[0].id;
+    assert.equal((await call('DELETE', `/api/chat/${id}`, { token: other.token })).status, 403);
+    assert.equal((await call('DELETE', `/api/chat/${id}`, { token: citizen.token })).status, 200);
+    assert.equal((await call('DELETE', `/api/chat/${question.body.data[0].id}`, { token: adminToken })).status, 200);
+});
+
+test('chat messages expire after 30 days', async () => {
+    await query("insert into chat_messages (user_name, user_role, content, created_at) values ('Old', 'citizen', 'old news', now() - interval '31 days')");
+    assert.ok(!(await call('GET', '/api/chat')).body.data.some(m => m.text === 'old news'));
+    await call('POST', '/api/chat', { token: citizen.token, body: { text: 'fresh news' } });
+    const { rows } = await query("select count(*) as n from chat_messages where content = 'old news'");
+    assert.equal(rows[0].n, 0);
+});
+
+test('Supabase Realtime gets signals with ids only, and failures do not break requests', async () => {
+    const received = [];
+    let status = 202;
+    const fake = createServer((req, res) => {
+        let body = '';
+        req.on('data', d => { body += d; });
+        req.on('end', () => {
+            received.push({ url: req.url, key: req.headers.apikey, body: JSON.parse(body) });
+            res.writeHead(status, { 'Content-Type': 'application/json' }).end('{}');
+        });
+    });
+    await new Promise(resolve => fake.listen(0, resolve));
+    try {
+        assert.equal((await call('GET', '/api/realtime')).body.data, null); // not configured
+        process.env.SUPABASE_URL = `http://127.0.0.1:${fake.address().port}`;
+        process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test';
+
+        for (const serverKey of ['sb_secret_test', 'sb_secret_other', 'not-a-key']) {
+            process.env.SUPABASE_PUBLISHABLE_KEY = serverKey;
+            assert.equal((await call('GET', '/api/realtime')).body.data, null, serverKey);
+        }
+        process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+        const config = await call('GET', '/api/realtime');
+        assert.deepEqual(config.body.data, { url: process.env.SUPABASE_URL, key: 'sb_publishable_test', topic: 'live' });
+
+        const created = await call('POST', '/api/incidents', { token: citizen.token, body: incidentBody({ type: 'other', location: { coordinates: [50, 50] } }) });
+        const id = created.body.data._id;
+        await call('POST', `/api/incidents/${id}/notes`, { token: adminToken, body: { note: 'internal detail' } });
+        await call('POST', '/api/chat', { token: citizen.token, body: { text: 'chat detail' } });
+        assert.deepEqual(received.map(r => r.url), ['incident_created', 'sync', 'chat_changed']
+            .map(e => `/realtime/v1/api/broadcast/live/events/${e}?private=true`));
+        assert.deepEqual(received.map(r => r.body), [{ id }, {}, {}]);
+        assert.ok(received.every(r => r.key === 'sb_secret_test'));
+
+        status = 500;
+        assert.equal((await call('DELETE', `/api/incidents/${id}`, { token: adminToken })).status, 200);
+    } finally {
+        delete process.env.SUPABASE_URL;
+        delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+        delete process.env.SUPABASE_PUBLISHABLE_KEY;
+        fake.close();
+    }
+});
+
+test('the Realtime policy lets browsers listen to the live channel but never send', async () => {
+    // Minimal copy of what Supabase provides
+    await query(`
+        create role anon; create role authenticated;
+        create schema realtime;
+        create table realtime.messages (topic text, extension text);
+        alter table realtime.messages enable row level security;
+        create function realtime.topic() returns text language sql stable as $$ select current_setting('realtime.topic', true) $$;
+        grant usage on schema realtime to anon; grant select, insert on realtime.messages to anon;
+        insert into realtime.messages values ('x', 'broadcast'), ('x', 'presence')`);
+    const { migrate, transaction } = await import('../src/config/database.js');
+    await migrate();
+    await migrate();
+
+    const visible = (topic) => transaction(async (tx) => {
+        await tx.query("select set_config('realtime.topic', $1, true)", [topic]);
+        await tx.query('set local role anon');
+        return (await tx.query('select extension from realtime.messages')).rows.map(r => r.extension);
+    });
+    assert.deepEqual(await visible('live'), ['broadcast']);
+    assert.deepEqual(await visible('other'), []);
+    await assert.rejects(transaction(async (tx) => {
+        await tx.query("select set_config('realtime.topic', 'live', true)");
+        await tx.query('set local role anon');
+        await tx.query("insert into realtime.messages values ('live', 'broadcast')");
+    }), /row-level security/);
+});

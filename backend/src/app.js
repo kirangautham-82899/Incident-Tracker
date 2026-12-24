@@ -11,6 +11,8 @@ import commentRoutes from './routes/comments.js';
 import analyticsRoutes from './routes/analytics.js';
 import userRoutes from './routes/users.js';
 import uploadRoutes from './routes/uploads.js';
+import chatRoutes from './routes/chat.js';
+import { realtimeConfig } from './utils/realtime.js';
 
 // Origins allowed to call the API cross-origin. In production the site and API
 // share one origin on Vercel, so this mainly covers local dev, FRONTEND_URL
@@ -71,6 +73,7 @@ export const createApp = ({ beforeRoutes } = {}) => {
                 analytics: '/api/analytics',
                 users: '/api/users',
                 uploads: '/api/uploads',
+                chat: '/api/chat',
                 health: '/api/health'
             }
         });
@@ -92,6 +95,12 @@ export const createApp = ({ beforeRoutes } = {}) => {
     app.use('/api/analytics', analyticsRoutes);
     app.use('/api/users', userRoutes);
     app.use('/api/uploads', uploadRoutes);
+    app.use('/api/chat', chatRoutes);
+
+    // Public settings the browser needs to listen for live updates
+    app.get('/api/realtime', (req, res) => {
+        res.json({ success: true, data: realtimeConfig() });
+    });
 
     app.use(notFound);
     app.use(errorHandler);

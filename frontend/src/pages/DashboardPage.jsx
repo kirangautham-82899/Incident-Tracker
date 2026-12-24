@@ -5,13 +5,14 @@ import LiveChat from '../components/common/LiveChat';
 import SafetyCheck from '../components/common/SafetyCheck';
 import useAuthStore from '../stores/authStore';
 import api from '../utils/api';
-import socketService, { SOCKET_ENABLED } from '../utils/socket';
+import socketService, { useLiveConnected } from '../utils/socket';
 import { Button, Container, Dot, PageHeader, Stat, StatRow } from '../components/ui';
 import { AnimatedNumber, PageTransition } from '../components/ui/motion';
 
 const DashboardPage = () => {
     const { user, isAuthenticated } = useAuthStore();
     const [stats, setStats] = useState(null);
+    const isLive = useLiveConnected();
 
     // Headline numbers come from the server so they cover all incidents
     useEffect(() => {
@@ -40,7 +41,7 @@ const DashboardPage = () => {
         <PageTransition>
             <Container>
                 <PageHeader
-                    eyebrow={<span className="flex items-center gap-2"><Dot color="#E5402A" pulse /> {SOCKET_ENABLED ? 'Live' : 'Auto-refreshing'}</span>}
+                    eyebrow={<span className="flex items-center gap-2"><Dot color="#E5402A" pulse /> {isLive ? 'Live' : 'Auto-refreshing'}</span>}
                     title="Incident"
                     accent="feed."
                     description={isAuthenticated
@@ -70,7 +71,7 @@ const DashboardPage = () => {
                 </div>
             </Container>
 
-            {SOCKET_ENABLED && <LiveChat />}
+            <LiveChat />
         </PageTransition>
     );
 };

@@ -5,6 +5,7 @@
 
 class Chatbot {
     constructor() {
+        this.sender = { name: 'AI Assistant', role: 'bot' };
         this.responses = {
             greetings: [
                 "Hello! I'm the Incident Tracker AI Assistant. How can I help you today?",
@@ -92,18 +93,6 @@ class Chatbot {
         return text.includes('?') ||
             this.keywords.greetings.some(k => text.startsWith(k)) ||
             this.keywords.emergency.some(k => text.includes(k));
-    }
-
-    createBotMessage(responseText) {
-        return {
-            id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-            text: responseText,
-            sender: {
-                name: 'AI Assistant',
-                role: 'bot'
-            },
-            timestamp: new Date().toISOString()
-        };
     }
 }
 

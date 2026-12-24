@@ -15,5 +15,6 @@ or email kirangautham82899@gmail.com. You'll get a reply within a few days.
 - **Uploads:** images/videos only, max 10 MB, sent straight to Supabase Storage with one-time signed URLs; reports may only reference files in the project's own storage.
 - **HTTP:** strict Content-Security-Policy, HSTS, frame blocking and other headers on the site (`vercel.json`) and the API (helmet); CORS limited to this project's own origins.
 - **Data exposure:** internal responder notes, reporter and responder contact details, and who confirmed a report are only returned to responders/admins (users still see their own).
+- **Live updates:** Supabase Realtime carries only event names and ids on a private channel that browsers can listen to but not send on; the data itself always comes from the API.
 - **Media privacy:** the app removes GPS and other metadata from photos and MP4/MOV videos in the browser before upload; deleting a report deletes its files.
 - **Supply chain:** CI runs the test suite, lint and a production build on every change.

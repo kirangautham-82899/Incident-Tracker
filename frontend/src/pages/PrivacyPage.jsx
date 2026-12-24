@@ -12,6 +12,7 @@ const SECTIONS = [
                     <li><strong>Account details:</strong> your name, email, optional phone number, and a securely hashed password (we never store the password itself).</li>
                     <li><strong>Reports:</strong> the incident type, title, description, severity, location and any photos or videos you attach.</li>
                     <li><strong>Activity:</strong> confirmations and comments you post, used for reputation and to show who confirmed what.</li>
+                    <li><strong>Community chat:</strong> messages you post are public with your name and role, and are deleted after 30 days. You can delete your own at any time.</li>
                     <li><strong>Technical data:</strong> your IP address, briefly, to protect the service against abuse (rate limiting).</li>
                 </ul>
             </>

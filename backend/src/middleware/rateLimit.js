@@ -55,5 +55,6 @@ export const limits = {
     report: rateLimit({ name: 'report', max: 20, windowSec: 60 * 60, message: 'Too many reports from this network. If this is an emergency, call your local emergency number.' }),
     upload: rateLimit({ name: 'upload', max: 40, windowSec: 60 * 60 }),
     comment: rateLimit({ name: 'comment', max: 30, windowSec: 10 * 60 }),
+    chat: rateLimit({ name: 'chat', max: 20, windowSec: 60, message: 'You are sending messages too quickly. Wait a moment.' }),
     verify: rateLimit({ name: 'verify', max: 60, windowSec: 60 * 60 })
 };
