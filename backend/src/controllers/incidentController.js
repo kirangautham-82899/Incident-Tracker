@@ -10,6 +10,8 @@ import {
 } from '../config/constants.js';
 import { asyncHandler, ApiError } from '../middleware/errorHandler.js';
 import { emitIncidentEvent } from '../utils/realtime.js';
+import { isStaff, serializeIncident } from '../utils/serialize.js';
+import { mediaPrefixes, removeMedia } from '../utils/mediaStorage.js';
 import {
     findIncidentById,
     listIncidents,
@@ -20,27 +22,12 @@ import {
     addStatusHistory,
     addVerification,
     addNote,
+    mediaInUse,
     deleteIncidentRow,
     calculatePriority
 } from '../db/incidents.js';
 import { findUserById, adjustReputation, incrementCounters } from '../db/users.js';
 import { isUuid } from '../db/util.js';
-
-const isStaff = (user) => Boolean(user && STAFF_ROLES.includes(user.role));
-
-/**
- * Shape an incident for the requesting user.
- * Internal responder notes and reporter contact details are only for staff
- * (the reporter can still see their own contact).
- */
-export const serializeIncident = (incident, user) => {
-    if (!incident || isStaff(user)) return incident;
-    const obj = { ...incident, reporter: { ...incident.reporter } };
-    delete obj.adminNotes;
-    const isOwner = user && obj.reporter.userId && obj.reporter.userId === user._id;
-    if (!isOwner) delete obj.reporter.contact;
-    return obj;
-};
 
 const parseCoordinates = (location) => {
     const coords = location?.coordinates;
@@ -56,20 +43,9 @@ const parseCoordinates = (location) => {
 
 // Media must point at our own storage (Supabase bucket or this API's /uploads),
 // so reports can't embed arbitrary third-party URLs (tracking pixels, malware links).
-const allowedMediaPrefixes = (req) => {
-    const prefixes = [];
-    if (process.env.SUPABASE_URL) {
-        const bucket = process.env.SUPABASE_STORAGE_BUCKET || 'incident-media';
-        prefixes.push(`${process.env.SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/public/${bucket}/`);
-    }
-    const base = process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
-    prefixes.push(`${base.replace(/\/$/, '')}/uploads/`);
-    return prefixes;
-};
-
 const sanitizeMedia = (media, req) => {
     if (!Array.isArray(media)) return [];
-    const prefixes = allowedMediaPrefixes(req);
+    const prefixes = mediaPrefixes(req);
     return media
         .filter(m => m && typeof m.url === 'string' && ['image', 'video'].includes(m.type) &&
             m.url.length < 500 && !m.url.includes('..') && prefixes.some(p => m.url.startsWith(p)))
@@ -332,12 +308,17 @@ export const addAdminNote = asyncHandler(async (req, res) => {
     res.status(200).json({ success: true, data: serializeIncident(updated, req.user) });
 });
 
-// @desc    Delete incident (comments, notes etc. cascade)
+// @desc    Delete incident and its media (comments, notes etc. cascade)
 // @route   DELETE /api/incidents/:id
 // @access  Private (Admin only)
 export const deleteIncident = asyncHandler(async (req, res) => {
     const incident = await requireIncident(req.params.id);
     await deleteIncidentRow(incident._id);
+
+    // Delete the photos/videos too, unless another report still shows them
+    const urls = incident.media.map(m => m.url);
+    const stillUsed = await mediaInUse(urls);
+    await removeMedia(urls.filter(url => !stillUsed.has(url)), req);
 
     const io = req.app.get('io');
     if (io) io.emit('incident_deleted', { _id: incident._id });

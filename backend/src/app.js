@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
-import { UPLOAD_DIR } from './controllers/uploadController.js';
+import { UPLOAD_DIR } from './utils/mediaStorage.js';
 import { isDatabaseHealthy } from './config/database.js';
 
 import authRoutes from './routes/auth.js';

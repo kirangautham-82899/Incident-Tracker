@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import toast from 'react-hot-toast';
 import { EASE } from '../ui/motion';
 import api, { getErrorMessage } from '../../utils/api';
+import { stripMetadata } from '../../utils/stripMetadata';
 
 const MAX_SIZE = 10 * 1024 * 1024;
 
@@ -14,7 +15,7 @@ const formatFileSize = (bytes) => {
 };
 
 /**
- * Picks images/videos and uploads them immediately to /api/uploads.
+ * Picks images/videos, removes hidden metadata (GPS) and uploads them immediately.
  * Calls onChange(mediaArray) with [{ type, url }] for every uploaded file.
  */
 const MediaUpload = ({ value = [], onChange, maxFiles = 5, onUploadingChange }) => {
@@ -50,21 +51,23 @@ const MediaUpload = ({ value = [], onChange, maxFiles = 5, onUploadingChange }) 
     // Falls back to uploading through the API when the server has no Supabase Storage.
     const uploadOne = async (item) => {
         try {
+            const file = await stripMetadata(item.file);
+            if (file.size > MAX_SIZE) throw new Error('larger than 10MB after processing');
             const sign = await api.post('/uploads/sign', {
-                files: [{ name: item.name, type: item.type, size: item.size }]
+                files: [{ name: file.name, type: file.type, size: file.size }]
             });
             if (sign.data.mode === 'direct') {
                 const target = sign.data.data[0];
                 const body = new FormData();
                 body.append('cacheControl', '3600');
-                body.append('', item.file);
+                body.append('', file);
                 const res = await fetch(target.signedUrl, { method: 'PUT', body, headers: { 'x-upsert': 'false' } });
                 if (!res.ok) throw new Error(`storage responded ${res.status}`);
                 return { ...item, status: 'done', media: { type: target.type, url: target.url } };
             }
 
             const form = new FormData();
-            form.append('files', item.file);
+            form.append('files', file);
             const res = await api.post('/uploads', form, { headers: { 'Content-Type': 'multipart/form-data' } });
             return { ...item, status: 'done', media: res.data.data[0] };
         } catch (error) {
@@ -143,7 +146,7 @@ const MediaUpload = ({ value = [], onChange, maxFiles = 5, onUploadingChange }) 
                         <Upload className="h-5 w-5" />
                     </motion.span>
                     <p className="text-sm font-medium">{dragActive ? 'Drop to attach' : 'Drop photos or videos, or click to browse'}</p>
-                    <p className="mt-1 text-[13px] text-ink-muted">Up to {maxFiles} files · 10 MB each</p>
+                    <p className="mt-1 text-[13px] text-ink-muted">Up to {maxFiles} files · 10 MB each · location data is removed</p>
                 </div>
             )}
 
