@@ -1,7 +1,7 @@
 import { query } from '../config/database.js';
 import { isUuid, iso } from './util.js';
 
-export const toCommentJSON = (row) => row && ({
+const toCommentJSON = (row) => row && ({
     _id: row.id,
     id: row.id,
     incidentId: row.incident_id,

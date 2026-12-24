@@ -1,4 +1,3 @@
-import React from 'react';
 import DocPage from '../components/layout/DocPage';
 
 const SECTIONS = [
@@ -37,7 +36,7 @@ const SECTIONS = [
             <ul>
                 <li>To show incidents on the feed and map, and to route them to responders.</li>
                 <li>To detect duplicate reports and calculate response priority.</li>
-                <li>To send in-app and browser notifications you've allowed.</li>
+                <li>To show live updates inside the app.</li>
                 <li>We do not sell your data or use it for advertising.</li>
             </ul>
         )
@@ -59,7 +58,7 @@ const SECTIONS = [
             <ul>
                 <li>Update your name, phone and password at any time from your profile.</li>
                 <li>Ask us to delete your account or a report you made via the contact page.</li>
-                <li>Location access and notifications are always optional and controlled by your browser.</li>
+                <li>Location and microphone access are always optional and controlled by your browser.</li>
             </ul>
         )
     }

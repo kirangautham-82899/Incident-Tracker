@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AreaChart, Area, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { motion } from 'motion/react';
 import api, { getErrorMessage } from '../../utils/api';
-import socketService from '../../utils/socket';
+import { onIncidentChange } from '../../utils/socket';
 import useAuthStore from '../../stores/authStore';
 import { INCIDENT_TYPE_OPTIONS, STATUS_LABELS, STATUS_COLORS, SEVERITY_OPTIONS, SEVERITY_COLORS } from '../../utils/constants';
 import { formatHours } from '../../utils/helpers';
@@ -91,12 +91,7 @@ const AnalyticsPanel = () => {
 
     useEffect(() => { load(); }, [load, token]);
 
-    useEffect(() => {
-        let timer;
-        const schedule = () => { clearTimeout(timer); timer = setTimeout(load, 1500); };
-        const offs = ['incident_created', 'incident_updated', 'incident_verified', 'incident_deleted', 'data_refresh'].map(evt => socketService.on(evt, schedule));
-        return () => { clearTimeout(timer); offs.forEach(off => off()); };
-    }, [load]);
+    useEffect(() => onIncidentChange(load, 1500), [load]);
 
     if (loading) return <Spinner label="Loading analytics" />;
     if (error && !stats) {

@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'motion/react';
 import { ChevronRight, Check, MapPin, UserCheck } from 'lucide-react';
 import useAuthStore from '../../stores/authStore';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ExternalLink, AlertTriangle, FileDown, Check } from 'lucide-react';

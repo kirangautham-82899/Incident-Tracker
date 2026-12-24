@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ChevronRight, Inbox } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useAuthStore from '../stores/authStore';
 import api from '../utils/api';
-import { getEarnedBadges, calculateLevel, getNextBadge, BADGES } from '../utils/gamification';
+import { BADGES, calculateLevel, getNextBadge, hasBadge } from '../utils/gamification';
 import { SEVERITY_COLORS, TYPE_LABELS } from '../utils/constants';
 import { formatRelativeTime } from '../utils/helpers';
 import { Button, Container, EmptyState, Field, Input, RoleTag, Section, Spinner, Stat, StatRow, StatusTag, cx } from '../components/ui';
@@ -28,7 +28,6 @@ const ProfilePage = () => {
 
     if (!user) return null;
 
-    const earned = getEarnedBadges(user);
     const level = calculateLevel(user.reputation || 0);
     const nextBadge = getNextBadge(user);
     const confirmed = myReports.filter(r => r.verificationCount > 0 || ['verified', 'in-progress', 'resolved'].includes(r.status)).length;
@@ -139,8 +138,8 @@ const ProfilePage = () => {
                         </div>
                     )}
                     <ul className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
-                        {Object.values(BADGES).map(badge => {
-                            const has = earned.some(b => b.id === badge.id);
+                        {BADGES.map(badge => {
+                            const has = hasBadge(user, badge);
                             return (
                                 <li key={badge.id} className={cx('flex items-center gap-4 border-b border-line py-4', !has && 'opacity-40')}>
                                     <span className={cx('text-2xl', !has && 'grayscale')} aria-hidden="true">{badge.icon}</span>

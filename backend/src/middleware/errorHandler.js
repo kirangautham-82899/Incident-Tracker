@@ -10,8 +10,7 @@ export class ApiError extends Error {
     }
 }
 
-// Global error handler middleware
-// eslint-disable-next-line no-unused-vars
+// Global error handler (Express recognises it by its four parameters)
 export const errorHandler = (err, req, res, next) => {
     let statusCode = err.statusCode || 500;
     let message = err.message || 'Server Error';

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Flame, SlidersHorizontal, X } from 'lucide-react';
 import IncidentMap from '../components/map/IncidentMap';

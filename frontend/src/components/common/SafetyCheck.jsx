@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Crosshair, RotateCw } from 'lucide-react';
-import api from '../../utils/api';
+import api, { getErrorMessage } from '../../utils/api';
 import { getCurrentLocation } from '../../utils/helpers';
 import { SEVERITY_COLORS, OPEN_STATUSES } from '../../utils/constants';
 import { Button } from '../ui';
@@ -41,7 +41,7 @@ const SafetyCheck = () => {
             setResult(score(res.data.data));
             setState('done');
         } catch (err) {
-            setError(err?.response?.data?.error || err.message || 'Could not check your area');
+            setError(getErrorMessage(err, 'Could not check your area'));
             setState('error');
         }
     };

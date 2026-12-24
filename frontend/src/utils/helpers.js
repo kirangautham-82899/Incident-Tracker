@@ -32,12 +32,6 @@ export const formatHours = (hours) => {
     return `${Math.floor(hours / 24)}d ${Math.round(hours % 24)}h`;
 };
 
-// Capitalize first letter
-export const capitalize = (str) => {
-    if (!str) return '';
-    return str.charAt(0).toUpperCase() + str.slice(1);
-};
-
 // Format [lng, lat] coordinates for display
 export const formatCoordinates = (coords) => {
     if (!coords || coords.length !== 2) return 'Unknown';
@@ -45,12 +39,6 @@ export const formatCoordinates = (coords) => {
     const ns = lat >= 0 ? 'N' : 'S';
     const ew = lng >= 0 ? 'E' : 'W';
     return `${Math.abs(lat).toFixed(4)}°${ns}, ${Math.abs(lng).toFixed(4)}°${ew}`;
-};
-
-// Truncate text
-export const truncate = (text, maxLength = 100) => {
-    if (!text || text.length <= maxLength) return text;
-    return text.substring(0, maxLength) + '...';
 };
 
 // Get user's current location

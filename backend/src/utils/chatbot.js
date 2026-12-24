@@ -28,9 +28,9 @@ class Chatbot {
                 "For urgent emergencies requiring immediate response, dial emergency services. You can report here for documentation and follow-up."
             ],
             features: [
-                "Our platform has AI-powered incident analysis, real-time updates, interactive maps, gamification badges, and push notifications!",
+                "Our platform has AI-powered incident analysis, real-time updates, interactive maps, achievement badges, and a community chat!",
                 "Key features: 📊 Live Analytics, 🗺️ Interactive Maps, 🤖 AI Analysis, 🏅 Achievement Badges, 💬 Comments & Social Features, 📱 PWA Support!",
-                "You can report incidents, track them on an interactive map, earn badges for contributions, view analytics, and get real-time notifications!"
+                "You can report incidents, track them on an interactive map, earn badges for contributions, view analytics, and see updates live!"
             ],
             map: [
                 "The Interactive Map shows all reported incidents with clustering and heat map visualization. Click any marker to see incident details!",
@@ -39,8 +39,8 @@ class Chatbot {
             ],
             badges: [
                 "Earn badges by reporting verified incidents! Start as a Rookie Reporter, become an Active Contributor at 5 reports, a Community Hero at 20 and a Legend at 50! 🏆",
-                "The gamification system rewards contributors with badges and reputation points. More verified reports = higher status and special privileges!",
-                "Your achievements are shown on your Profile page. Report incidents, get them verified, and climb the leaderboard to earn exclusive badges!"
+                "You earn reputation points when you confirm reports, and when your own reports are verified or resolved. Your level grows with your reputation!",
+                "Your achievements are shown on your Profile page. Report incidents and confirm what others see to earn more!"
             ],
             thanks: [
                 "You're welcome! Feel free to ask if you need more help! 😊",
@@ -69,7 +69,6 @@ class Chatbot {
     generateResponse(message) {
         const lowerMessage = message.toLowerCase();
 
-        // Check for exact matches first
         for (const [category, keywords] of Object.entries(this.keywords)) {
             if (keywords.some(keyword => lowerMessage.includes(keyword))) {
                 const responses = this.responses[category];

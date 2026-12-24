@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Search, Play, CheckCircle2, UserCheck, ChevronRight, Inbox, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';

@@ -93,8 +93,6 @@ const useIncidentStore = create((set, get) => ({
         }
     },
 
-    updateIncidentStatus: async (id, status) => get().updateIncidentFields(id, { status }),
-
     addNote: async (id, note) => {
         try {
             const response = await api.post(`/incidents/${id}/notes`, { note });
@@ -154,9 +152,7 @@ const useIncidentStore = create((set, get) => ({
 
     setFilters: (filters) => {
         set((state) => ({ filters: { ...state.filters, ...filters } }));
-    },
-
-    clearError: () => set({ error: null })
+    }
 }));
 
 export default useIncidentStore;

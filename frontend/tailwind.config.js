@@ -9,8 +9,7 @@ export default {
                 ink: { DEFAULT: '#16161A', soft: '#3A3A42', muted: '#6E6D76', faint: '#9C9BA3' },
                 line: { DEFAULT: '#E6E3DC', strong: '#D3CFC6' },
                 signal: { DEFAULT: '#E5402A', deep: '#C4301C', soft: '#FDEBE7' },
-                sev: { low: '#2F9E6E', medium: '#C98A12', high: '#E06B1F', critical: '#D7262E' },
-                state: { reported: '#B7791F', verified: '#2563EB', progress: '#7C3AED', resolved: '#2F9E6E', false: '#8A8A93' }
+                sev: { low: '#2F9E6E', medium: '#C98A12', high: '#E06B1F', critical: '#D7262E' }
             },
             fontFamily: {
                 sans: ['Inter', 'system-ui', 'sans-serif'],
