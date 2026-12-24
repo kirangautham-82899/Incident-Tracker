@@ -25,7 +25,7 @@ Real-time incident reporting platform. Citizens report emergencies (fire, medica
 - Admins: manage users (promote to responder/admin, deactivate) and delete incidents
 
 **System**
-- Socket.IO live updates for incidents, comments and the community chat (with a built-in FAQ assistant)
+- Live updates for incidents, comments and the community chat (with a built-in FAQ assistant) through Supabase Realtime, or Socket.IO in local development
 - Falls back to polling every 20 s when no live connection is available
 - JWT auth with role-based access; public sign-up always creates citizens
 - Installable PWA
@@ -102,7 +102,7 @@ The frontend uses `frontend/.env.development` for `npm run dev` (API on `localho
 The website and the API deploy together as **one Vercel project** (`incident-tracker`) from the repo root. Every push to `main` deploys to production at https://incident-tracker-alpha.vercel.app; pull requests get preview deployments.
 
 - `vercel.json` installs both packages, builds `frontend/` into `frontend/dist`, and serves the Express API from `api/index.js` as a serverless function under `/api/*`.
-- `frontend/.env.production` points the site at the same-origin `/api` and turns off WebSockets. Vercel functions can't hold them, so the feed, map, console and stats refresh every 20 seconds and the community chat is hidden.
+- `frontend/.env.production` points the site at the same-origin `/api` and turns off Socket.IO, which Vercel functions can't host. Live updates use Supabase Realtime instead (see below).
 - Photos and videos upload straight from the browser to Supabase Storage using one-time signed URLs (`POST /api/uploads/sign`), which avoids Vercel's 4.5 MB request limit.
 
 **Vercel environment variables (Production):**
@@ -113,6 +113,7 @@ The website and the API deploy together as **one Vercel project** (`incident-tra
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret key |
 | `JWT_SECRET` | Long random string |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase publishable (or anon) key; turns on live updates. Without it the site refreshes every 20 seconds |
 | `DB_POOL_SIZE` | `1` |
 | `DB_AUTO_MIGRATE` | `false` (run `npm run db:migrate --prefix backend` once instead) |
 | `NODE_ENV` | `production` |
@@ -120,7 +121,13 @@ The website and the API deploy together as **one Vercel project** (`incident-tra
 
 **Deploy:** automatic on push to `main` (the Vercel project is connected to this GitHub repo). Manual deploy: `npx vercel deploy --prod` from the repo root.
 
-**Instant real-time instead of polling:** run `backend/` with `npm start` on a long-running host (any VM or container host), then build the frontend with `VITE_API_URL=https://<api-host>/api`, `VITE_SOCKET_URL=https://<api-host>` and `VITE_ENABLE_SOCKET=true`.
+**Live updates (Supabase Realtime):**
+
+1. Run `npm run db:migrate --prefix backend` (or paste `backend/db/schema.sql` into the Supabase SQL editor). It creates the chat table and a policy that lets browsers listen, but not send.
+2. In Supabase, open Realtime settings and turn off **Allow public access**, so only that policy applies.
+3. Add `SUPABASE_PUBLISHABLE_KEY` in Vercel and redeploy.
+
+The backend sends signals only (event name and ids). Browsers then load the change through the API, which applies the usual access rules.
 
 ## Development workflow
 
@@ -154,7 +161,9 @@ See [SECURITY.md](SECURITY.md) for the security model and how to report a vulner
 | GET/PUT | `/api/users`, `/api/users/:id` | admin |
 | POST | `/api/uploads/sign` (signed Supabase upload URLs), `/api/uploads` (multipart fallback) | public |
 
-Socket events: `incident_created`, `incident_updated`, `incident_verified`, `incident_deleted`, `comment_added`, `comment_deleted` (room `incident_<id>`), `chat_message`, `chat_history`.
+Live events: `incident_created`, `incident_updated`, `incident_verified`, `incident_deleted`, `comment_added`, `comment_deleted`, `chat_changed`, `sync` (reload everything). Supabase Realtime carries ids only. Socket.IO carries the public view of the data, or the full view for staff.
+
+Chat: `GET /api/chat`, `POST /api/chat` (logged in), `DELETE /api/chat/:id` (own message or admin).
 
 ## Tests
 

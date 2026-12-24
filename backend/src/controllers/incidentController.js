@@ -9,7 +9,7 @@ import {
     REPUTATION
 } from '../config/constants.js';
 import { asyncHandler, ApiError } from '../middleware/errorHandler.js';
-import { emitIncidentEvent } from '../utils/realtime.js';
+import { emitIncidentEvent, emitIncidentDeleted } from '../utils/realtime.js';
 import { isStaff, serializeIncident } from '../utils/serialize.js';
 import { mediaPrefixes, removeMedia } from '../utils/mediaStorage.js';
 import {
@@ -108,7 +108,7 @@ export const createIncident = asyncHandler(async (req, res) => {
     });
 
     const incident = await findIncidentById(id);
-    emitIncidentEvent(req, 'incident_created', incident);
+    await emitIncidentEvent(req, 'incident_created', incident);
 
     res.status(201).json({
         success: true,
@@ -223,7 +223,7 @@ export const updateIncident = asyncHandler(async (req, res) => {
     });
 
     const updated = await findIncidentById(incident._id);
-    emitIncidentEvent(req, 'incident_updated', updated);
+    await emitIncidentEvent(req, 'incident_updated', updated);
     res.status(200).json({ success: true, data: serializeIncident(updated, req.user) });
 });
 
@@ -264,7 +264,7 @@ export const verifyIncident = asyncHandler(async (req, res) => {
     });
 
     const updated = await findIncidentById(incident._id);
-    emitIncidentEvent(req, 'incident_verified', updated);
+    await emitIncidentEvent(req, 'incident_verified', updated);
     res.status(200).json({ success: true, data: serializeIncident(updated, req.user) });
 });
 
@@ -304,7 +304,7 @@ export const addAdminNote = asyncHandler(async (req, res) => {
 
     const updated = await findIncidentById(incident._id);
     // Notes are internal: only broadcast to staff
-    emitIncidentEvent(req, 'incident_updated', updated, { staffOnly: true });
+    await emitIncidentEvent(req, 'incident_updated', updated, { staffOnly: true });
     res.status(200).json({ success: true, data: serializeIncident(updated, req.user) });
 });
 
@@ -320,8 +320,7 @@ export const deleteIncident = asyncHandler(async (req, res) => {
     const stillUsed = await mediaInUse(urls);
     await removeMedia(urls.filter(url => !stillUsed.has(url)), req);
 
-    const io = req.app.get('io');
-    if (io) io.emit('incident_deleted', { _id: incident._id });
+    await emitIncidentDeleted(req, incident._id);
 
     res.status(200).json({ success: true, data: { _id: incident._id } });
 });

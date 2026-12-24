@@ -120,3 +120,31 @@ alter table incident_notes enable row level security;
 alter table incident_status_history enable row level security;
 alter table comments enable row level security;
 alter table rate_limits enable row level security;
+
+-- Community chat (messages are kept for 30 days, see src/db/chat.js)
+create table if not exists chat_messages (
+    id          uuid primary key default gen_random_uuid(),
+    user_id     uuid references users(id) on delete set null,
+    user_name   text not null,
+    user_role   text not null,
+    content     text not null check (char_length(content) between 1 and 500),
+    created_at  timestamptz not null default clock_timestamp()
+);
+create index if not exists chat_messages_created_idx on chat_messages (created_at desc);
+alter table chat_messages enable row level security;
+
+-- Supabase Realtime: browsers may listen to the "live" channel and nothing
+-- else. There is no insert policy, so only the backend can send.
+-- Skipped on plain PostgreSQL (tests, local development).
+do $$
+begin
+    if to_regclass('realtime.messages') is not null and not exists (
+        select 1 from pg_policies
+        where schemaname = 'realtime' and tablename = 'messages' and policyname = 'live signals are read-only'
+    ) then
+        create policy "live signals are read-only" on realtime.messages
+            for select to anon, authenticated
+            using ((select realtime.topic()) = 'live' and extension = 'broadcast');
+    end if;
+end
+$$;

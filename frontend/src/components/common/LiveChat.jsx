@@ -1,17 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { MessageCircle, X, ArrowUp, Minus } from 'lucide-react';
+import { MessageCircle, X, ArrowUp, Minus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useAuthStore from '../../stores/authStore';
-import socketService from '../../utils/socket';
+import api, { getErrorMessage } from '../../utils/api';
+import socketService, { useLiveConnected } from '../../utils/socket';
 import { IconButton, RoleTag, cx } from '../ui';
 import { EASE } from '../ui/motion';
 import { sameId } from '../../utils/helpers';
 
 /**
- * Community chat. Messages are broadcast by the server (which stamps the
- * sender from the login token), so each message is rendered exactly once.
+ * Community chat, saved on the server for 30 days. The server stamps the
+ * sender from the login token.
  */
 const LiveChat = () => {
     const [isOpen, setIsOpen] = useState(false);
@@ -21,25 +22,38 @@ const LiveChat = () => {
     const [unreadCount, setUnreadCount] = useState(0);
     const messagesEndRef = useRef(null);
     const visibleRef = useRef(false);
+    const knownIdsRef = useRef(null); // ids seen so far, to count unread messages
+    const [isAvailable, setIsAvailable] = useState(false);
+    const [isSending, setIsSending] = useState(false);
+    const isLive = useLiveConnected();
     const { user, isAuthenticated } = useAuthStore();
 
     useEffect(() => {
         visibleRef.current = isOpen && !isMinimized;
     }, [isOpen, isMinimized]);
 
+    // The server only says that the chat changed; messages always come from the API
     useEffect(() => {
-        const offHistory = socketService.on('chat_history', (history) => setMessages(history || []));
-        const offMessage = socketService.on('chat_message', (message) => {
-            setMessages(prev => (prev.some(m => m.id === message.id) ? prev : [...prev, message].slice(-100)));
-            if (!visibleRef.current) setUnreadCount(c => c + 1);
-        });
-        const offError = socketService.on('chat_error', (msg) => toast.error(msg));
-        // The connection-time history may have arrived before this component mounted
-        socketService.emit('get_chat_history');
+        let cancelled = false;
+        const load = async () => {
+            try {
+                const { data } = await api.get('/chat');
+                if (cancelled) return;
+                const known = knownIdsRef.current;
+                const fresh = known ? data.data.filter(m => !known.has(m.id)).length : 0;
+                knownIdsRef.current = new Set([...(known || []), ...data.data.map(m => m.id)]);
+                setMessages(data.data);
+                setIsAvailable(true);
+                if (fresh && !visibleRef.current) setUnreadCount(c => c + fresh);
+            } catch {
+                // Keep what is shown; the next change or refresh tries again
+            }
+        };
+        load();
+        const offs = ['chat_changed', 'data_refresh'].map(event => socketService.on(event, load));
         return () => {
-            offHistory();
-            offMessage();
-            offError();
+            cancelled = true;
+            offs.forEach(off => off());
         };
     }, []);
 
@@ -55,17 +69,33 @@ const LiveChat = () => {
         setUnreadCount(0);
     };
 
-    const handleSendMessage = (e) => {
+    const handleSendMessage = async (e) => {
         e.preventDefault();
         const text = newMessage.trim();
-        if (!text) return;
-        if (!socketService.connected) {
-            toast.error('Chat is offline. Trying to reconnect...');
-            return;
+        if (!text || isSending) return;
+        setIsSending(true);
+        try {
+            const { data } = await api.post('/chat', { text });
+            data.data.forEach(m => knownIdsRef.current?.add(m.id));
+            setMessages(prev => [...prev, ...data.data.filter(m => !prev.some(p => p.id === m.id))]);
+            setNewMessage('');
+        } catch (error) {
+            toast.error(getErrorMessage(error, 'Message not sent'));
+        } finally {
+            setIsSending(false);
         }
-        socketService.emit('chat_message', { text });
-        setNewMessage('');
     };
+
+    const handleDelete = async (id) => {
+        try {
+            await api.delete(`/chat/${id}`);
+            setMessages(prev => prev.filter(m => m.id !== id));
+        } catch (error) {
+            toast.error(getErrorMessage(error, 'Could not delete the message'));
+        }
+    };
+
+    if (!isAvailable) return null;
 
     const visible = isOpen && !isMinimized;
 
@@ -85,8 +115,8 @@ const LiveChat = () => {
                             <div>
                                 <h3 className="font-semibold tracking-tight">Community chat</h3>
                                 <p className="flex items-center gap-1.5 text-[12px] text-ink-muted">
-                                    <span className={cx('h-1.5 w-1.5 rounded-full', socketService.connected ? 'bg-sev-low' : 'bg-ink-faint')} />
-                                    {socketService.connected ? 'Connected' : 'Reconnecting…'} · ask a question or mention @bot
+                                    <span className={cx('h-1.5 w-1.5 rounded-full', isLive ? 'bg-sev-low' : 'bg-ink-faint')} />
+                                    {isLive ? 'Live' : 'Updates every 20 s'} · ask a question or mention @bot
                                 </p>
                             </div>
                             <IconButton label="Close chat" onClick={() => setIsMinimized(true)}><Minus className="h-4 w-4" /></IconButton>
@@ -104,7 +134,7 @@ const LiveChat = () => {
                                             initial={{ opacity: 0, y: 6 }}
                                             animate={{ opacity: 1, y: 0 }}
                                             transition={{ duration: 0.25, ease: EASE }}
-                                            className={cx('flex flex-col', isOwn ? 'items-end' : 'items-start')}
+                                            className={cx('group flex flex-col', isOwn ? 'items-end' : 'items-start')}
                                         >
                                             {!isOwn && (
                                                 <div className="mb-1 flex items-center gap-2 text-[12px]">
@@ -116,8 +146,18 @@ const LiveChat = () => {
                                                 isOwn ? 'rounded-br-md bg-ink text-paper' : 'rounded-bl-md bg-paper-deep text-ink')}>
                                                 {msg.text}
                                             </p>
-                                            <span className="mt-1 text-[11px] text-ink-faint">
+                                            <span className="mt-1 flex items-center gap-1.5 text-[11px] text-ink-faint">
                                                 {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                {(isOwn || user?.role === 'admin') && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDelete(msg.id)}
+                                                        aria-label="Delete message"
+                                                        className="opacity-0 transition-opacity hover:text-sev-critical focus:opacity-100 group-hover:opacity-100"
+                                                    >
+                                                        <Trash2 className="h-3 w-3" />
+                                                    </button>
+                                                )}
                                             </span>
                                         </motion.div>
                                     );
@@ -137,7 +177,7 @@ const LiveChat = () => {
                                         aria-label="Chat message"
                                         className="field rounded-full py-2.5 pl-4 pr-12"
                                     />
-                                    <button type="submit" disabled={!newMessage.trim()} aria-label="Send"
+                                    <button type="submit" disabled={isSending || !newMessage.trim()} aria-label="Send"
                                         className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-ink text-paper transition-all disabled:opacity-20">
                                         <ArrowUp className="h-4 w-4" />
                                     </button>

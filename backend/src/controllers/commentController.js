@@ -1,11 +1,7 @@
 import { asyncHandler, ApiError } from '../middleware/errorHandler.js';
 import { listComments, createComment, findCommentById, deleteCommentRow } from '../db/comments.js';
 import { findIncidentById } from '../db/incidents.js';
-
-const emitToIncident = (req, incidentId, event, payload) => {
-    const io = req.app.get('io');
-    if (io) io.to(`incident_${incidentId}`).emit(event, payload);
-};
+import { emitCommentEvent } from '../utils/realtime.js';
 
 // @desc    Get comments for an incident
 // @route   GET /api/incidents/:incidentId/comments
@@ -27,7 +23,7 @@ export const addComment = asyncHandler(async (req, res) => {
     if (!incident) throw new ApiError(404, 'Incident not found');
 
     const comment = await createComment({ incidentId: incident._id, user: req.user, content });
-    emitToIncident(req, incident._id, 'comment_added', comment);
+    await emitCommentEvent(req, 'comment_added', comment);
 
     res.status(201).json({ success: true, data: comment });
 });
@@ -44,7 +40,7 @@ export const deleteComment = asyncHandler(async (req, res) => {
     }
 
     await deleteCommentRow(comment._id);
-    emitToIncident(req, comment.incidentId, 'comment_deleted', { _id: comment._id, incidentId: comment.incidentId });
+    await emitCommentEvent(req, 'comment_deleted', comment);
 
     res.status(200).json({ success: true, data: { _id: comment._id } });
 });
