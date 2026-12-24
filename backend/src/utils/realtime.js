@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { findUserById } from '../db/users.js';
 import { STAFF_ROLES } from '../config/constants.js';
 import chatbot from './chatbot.js';
+import { publicBroadcast } from './serialize.js';
 
 export const STAFF_ROOM = 'staff';
 
@@ -14,18 +15,11 @@ export const emitIncidentEvent = (req, event, incident, { staffOnly = false } = 
     const io = req.app.get('io');
     if (!io || !incident) return;
 
-    const full = incident;
-    io.to(STAFF_ROOM).emit(event, full);
+    io.to(STAFF_ROOM).emit(event, incident);
 
     if (staffOnly) return;
 
-    const publicView = { ...full };
-    delete publicView.adminNotes;
-    if (publicView.reporter) {
-        publicView.reporter = { ...publicView.reporter };
-        delete publicView.reporter.contact;
-    }
-    io.except(STAFF_ROOM).emit(event, publicView);
+    io.except(STAFF_ROOM).emit(event, publicBroadcast(incident));
 };
 
 const MAX_CHAT_LENGTH = 500;

@@ -2,28 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import multer from 'multer';
-import { createClient } from '@supabase/supabase-js';
 import { asyncHandler, ApiError } from '../middleware/errorHandler.js';
-
-export const UPLOAD_DIR = path.resolve(process.cwd(), 'uploads');
+import { BUCKET, UPLOAD_DIR, getSupabase, supabaseConfigured } from '../utils/mediaStorage.js';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_FILES = 5;
-const BUCKET = () => process.env.SUPABASE_STORAGE_BUCKET || 'incident-media';
 
-const supabaseConfigured = () => Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
-
-let supabase = null;
 let bucketReady = null;
-
-const getSupabase = () => {
-    if (!supabase) {
-        supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
-            auth: { persistSession: false, autoRefreshToken: false }
-        });
-    }
-    return supabase;
-};
 
 // Create the public bucket on first use if it does not exist yet
 const ensureBucket = () => {

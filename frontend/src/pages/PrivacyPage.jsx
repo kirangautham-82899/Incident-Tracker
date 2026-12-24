@@ -24,6 +24,7 @@ const SECTIONS = [
             <>
                 <p>Incidents are public so the community can see and confirm them. Anyone can see an incident's title, description, location, photos, status and the reporter's display name.</p>
                 <p>Your <strong>contact details</strong> (email or phone) on a report are only visible to you and to responders. Internal responder notes are never shown publicly.</p>
+                <p>We remove hidden location data from photos and MP4/MOV videos before they are uploaded. What the picture itself shows stays visible.</p>
                 <p>You can report anonymously without an account; in that case only the name you choose is shown.</p>
             </>
         )

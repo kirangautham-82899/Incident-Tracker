@@ -244,4 +244,16 @@ export const addNote = (incidentId, user, note) =>
         [incidentId, user._id, user.name, note]
     );
 
+// Which of these media URLs are still attached to an incident
+export const mediaInUse = async (urls) => {
+    if (urls.length === 0) return new Set();
+    const { rows } = await query(
+        `select distinct m->>'url' as url
+         from incidents, jsonb_array_elements(media) m
+         where m->>'url' = any($1)`,
+        [urls]
+    );
+    return new Set(rows.map(r => r.url));
+};
+
 export const deleteIncidentRow = (id) => query('delete from incidents where id = $1', [id]);

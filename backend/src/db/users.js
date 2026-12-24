@@ -4,7 +4,16 @@ import { ApiError } from '../middleware/errorHandler.js';
 import { STAFF_ROLES, USER_ROLES } from '../config/constants.js';
 import { isUuid } from './util.js';
 
-const EMAIL_RE = /^\S+@\S+\.\S+$/;
+// No part can match '@' twice and the length is capped, so matching stays fast
+const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
+const MAX_EMAIL_LENGTH = 254;
+
+const isValidEmail = (value) => {
+    const email = String(value ?? '').trim();
+    if (email.length > MAX_EMAIL_LENGTH || !EMAIL_RE.test(email)) return false;
+    const domain = email.slice(email.indexOf('@') + 1);
+    return domain.includes('.') && !domain.startsWith('.') && !domain.endsWith('.');
+};
 
 // Row -> public JSON (same shape the frontend has always used)
 export const toPublicUser = (row) => row && ({
@@ -38,7 +47,7 @@ const validate = ({ name, email, password }, { partial = false } = {}) => {
         if (n.length > 50) throw new ApiError(400, 'Name cannot exceed 50 characters');
     }
     if (!partial || email !== undefined) {
-        if (!EMAIL_RE.test(String(email ?? '').trim())) throw new ApiError(400, 'Please provide a valid email');
+        if (!isValidEmail(email)) throw new ApiError(400, 'Please provide a valid email');
     }
     if (!partial || password !== undefined) {
         const pw = String(password ?? '');

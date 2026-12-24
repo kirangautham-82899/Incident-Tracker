@@ -357,7 +357,7 @@ test('multipart upload stores an image locally when Supabase is not configured',
     const served = await fetch(item.url);
     assert.equal(served.status, 200);
     assert.deepEqual(Buffer.from(await served.arrayBuffer()), PNG_1PX);
-    const { UPLOAD_DIR } = await import('../src/controllers/uploadController.js');
+    const { UPLOAD_DIR } = await import('../src/utils/mediaStorage.js');
     const { rm } = await import('fs/promises');
     const { join } = await import('path');
     await rm(join(UPLOAD_DIR, item.url.split('/uploads/')[1]), { force: true });
@@ -374,4 +374,57 @@ test('multipart upload rejects files over 10MB', async () => {
     const res = await multipart(big, 'huge.png');
     assert.equal(res.status, 400);
     assert.match(res.body.error, /too large/i);
+});
+
+test('responder contact and confirmations are only visible to staff', async () => {
+    await query("update users set phone = '5550001' where id = $1", [responderId]);
+    const created = await call('POST', '/api/incidents', { body: incidentBody({ type: 'safety', location: { coordinates: [30, 30] } }) });
+    const id = created.body.data._id;
+    const confirmed = await call('POST', `/api/incidents/${id}/verify`, { token: citizen.token });
+    assert.equal(confirmed.body.data.verifications.length, 1); // their own
+    await call('PUT', `/api/incidents/${id}`, { token: adminToken, body: { assignedTo: responderId } });
+
+    for (const path of [`/api/incidents/${id}`, '/api/incidents?type=safety', '/api/incidents/nearby?longitude=30&latitude=30']) {
+        const { body } = await call('GET', path);
+        const incident = Array.isArray(body.data) ? body.data[0] : body.data;
+        assert.deepEqual(Object.keys(incident.assignedTo).sort(), ['_id', 'name', 'role'], path);
+        assert.deepEqual(incident.verifications, [], path);
+        assert.equal(incident.verificationCount, 1, path);
+    }
+    const staff = await call('GET', `/api/incidents/${id}`, { token: adminToken });
+    assert.equal(staff.body.data.assignedTo.phone, '5550001');
+    assert.equal(staff.body.data.verifications.length, 1);
+
+    const { publicBroadcast } = await import('../src/utils/serialize.js');
+    const sent = publicBroadcast(staff.body.data);
+    assert.equal(sent.assignedTo.phone, undefined);
+    assert.equal('verifications' in sent, false);
+    assert.equal(sent.adminNotes, undefined);
+});
+
+test('oversized and malformed emails are rejected quickly', async () => {
+    const started = Date.now();
+    for (const email of ['@.'.repeat(20000) + ' x', 'a'.repeat(250) + '@test.com', 'a@b', 'a@@b.com', 'a@b.', 'a b@c.com']) {
+        const res = await call('POST', '/api/auth/register', { body: { name: 'Bad', email, password: 'secret123' } });
+        assert.equal(res.status, 400, email.slice(0, 20));
+    }
+    assert.ok(Date.now() - started < 2000);
+});
+
+test('deleting an incident deletes its media unless another report uses it', async () => {
+    const upload = await multipart(new Blob([PNG_1PX], { type: 'image/png' }), 'pixel.png');
+    const media = upload.body.data;
+    const report = () => call('POST', '/api/incidents', { body: incidentBody({ type: 'other', location: { coordinates: [40, 40] }, media }) });
+    const first = await report();
+    const second = await report();
+    await call('DELETE', `/api/incidents/${first.body.data._id}`, { token: adminToken });
+    assert.equal((await fetch(media[0].url)).status, 200);
+    await call('DELETE', `/api/incidents/${second.body.data._id}`, { token: adminToken });
+    assert.equal((await fetch(media[0].url)).status, 404);
+});
+
+test('database TLS verifies the server when a CA certificate is set', async () => {
+    const { sslConfig } = await import('../src/config/database.js');
+    assert.equal(sslConfig('postgres://x@localhost/db', 'CA'), false);
+    assert.deepEqual(sslConfig('postgres://x@db.example/db', 'A\\nB'), { ca: 'A\nB', rejectUnauthorized: true });
 });

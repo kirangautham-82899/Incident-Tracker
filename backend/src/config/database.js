@@ -5,6 +5,15 @@ import pg from 'pg';
 
 const { Pool, types } = pg;
 
+// Supabase signs its database certificate with its own CA. With that CA in
+// DATABASE_CA_CERT the server is verified; without it the connection is
+// encrypted but the server's identity is not checked.
+export const sslConfig = (url, ca = process.env.DATABASE_CA_CERT) => {
+    if (!needsSsl(url)) return false;
+    if (!ca) return { rejectUnauthorized: false };
+    return { ca: ca.replace(/\\n/g, '\n'), rejectUnauthorized: true };
+};
+
 // Return NUMERIC (priority) as a JS number and COUNT(*) (int8) as a number
 types.setTypeParser(1700, (v) => (v === null ? null : Number(v)));
 types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
@@ -24,7 +33,7 @@ export const getPool = () => {
         }
         pool = new Pool({
             connectionString,
-            ssl: needsSsl(connectionString) ? { rejectUnauthorized: false } : false,
+            ssl: sslConfig(connectionString),
             max: Number(process.env.DB_POOL_SIZE) || 10,
             idleTimeoutMillis: 30000,
             connectionTimeoutMillis: 10000
