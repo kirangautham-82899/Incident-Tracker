@@ -1,238 +1,162 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, BadgeCheck, Camera, ListOrdered, MapPin, MessageSquare, Plus, Siren, Timer, UserCheck } from 'lucide-react';
 import { motion } from 'motion/react';
-import { ArrowRight, ArrowUpRight, MapPin, ShieldCheck, Radio, BarChart3, Camera, Siren, Users } from 'lucide-react';
 import api from '../utils/api';
-import { Button, Container, Dot, SeverityTag, StatRow, Stat } from '../components/ui';
-import { PageTransition, Reveal, SplitWords, AnimatedNumber, EASE, staggerParent, staggerItem } from '../components/ui/motion';
-import { INCIDENT_TYPE_OPTIONS, TYPE_LABELS, SEVERITY_COLORS } from '../utils/constants';
+import useAuthStore from '../stores/authStore';
+import CityScene from '../components/layout/CityScene';
+import { Button, Container, SeverityBars, StatusTag, TypeIcon } from '../components/ui';
+import { AnimatedNumber, EASE, PageTransition } from '../components/ui/motion';
+import { AUTO_VERIFY_THRESHOLD, SEVERITY_LABELS, TYPE_LABELS, isStaff } from '../utils/constants';
 import { formatRelativeTime } from '../utils/helpers';
 
 const STEPS = [
-    { n: '01', title: 'Report', body: 'Pin the location, describe what you see and add photos. Takes under a minute, with or without an account.' },
-    { n: '02', title: 'Confirm', body: 'People nearby confirm the report. Three confirmations verify it automatically, and duplicates are flagged.' },
-    { n: '03', title: 'Respond', body: 'Responders see a priority-sorted queue, assign units and post status updates everyone can follow.' }
+    { title: 'Report', body: 'Pin the spot, say what you see and add photos. It takes under a minute.' },
+    { title: 'Confirm', body: `Once ${AUTO_VERIFY_THRESHOLD} people nearby confirm a report, it is verified automatically.` },
+    { title: 'Respond', body: 'Responders work through a queue sorted by type, severity and waiting time.' },
+    { title: 'Resolve', body: 'Every status change is public, so you can see when the incident is closed.' }
 ];
 
-const FEATURES = [
-    { icon: MapPin, title: 'Precise locations', body: 'GPS or tap-to-pin on the map, with addresses and a nearby-incidents safety check.' },
-    { icon: ShieldCheck, title: 'Community verification', body: 'Confirmations, reputation and duplicate detection keep the signal clean.' },
-    { icon: Radio, title: 'Live updates', body: 'The feed, map and console refresh automatically as reports come in and change.' },
-    { icon: Camera, title: 'Photo and video evidence', body: 'Attach up to five files per report, stored securely and shown to responders.' },
-    { icon: BarChart3, title: 'Response analytics', body: 'Trends by day, type and severity, plus average response and resolution times.' },
-    { icon: Siren, title: 'One-tap SOS', body: 'A cancellable countdown files a critical report at your exact location.' }
+const NEIGHBOURS = [
+    { icon: MapPin, title: 'Exact location', body: 'Use GPS, or drop a pin on the map.' },
+    { icon: Camera, title: 'Photos and video', body: 'Up to five files. Hidden location data is removed first.' },
+    { icon: Siren, title: 'SOS', body: 'When you are logged in, one tap sends a critical alert with your position.' },
+    { icon: MessageSquare, title: 'Updates and chat', body: 'Comment on an incident or ask the community.' }
 ];
+
+const RESPONDERS = [
+    { icon: ListOrdered, title: 'Priority queue', body: 'The most urgent open incident is always at the top.' },
+    { icon: UserCheck, title: 'Assignments', body: 'See who is on what, and how busy each responder is.' },
+    { icon: BadgeCheck, title: 'Trusted reports', body: 'Confirmations and duplicate checks filter out noise.' },
+    { icon: Timer, title: 'Response times', body: 'Track the average time to respond and to resolve.' }
+];
+
+const Points = ({ items, light = false }) => (
+    <ul className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2">
+        {items.map(({ icon: Icon, title, body }) => (
+            <li key={title} className="flex gap-4">
+                <Icon className="mt-0.5 h-6 w-6 shrink-0" />
+                <div>
+                    <h3 className={light ? 'text-xl text-white' : 'text-xl'}>{title}</h3>
+                    <p className={light ? 'mt-0.5 text-white/80' : 'mt-0.5 text-ink-soft'}>{body}</p>
+                </div>
+            </li>
+        ))}
+    </ul>
+);
 
 const LandingPage = () => {
+    const user = useAuthStore((s) => s.user);
     const [stats, setStats] = useState(null);
-    const [latest, setLatest] = useState([]);
+    const [latest, setLatest] = useState(null);
 
     useEffect(() => {
         api.get('/analytics/stats').then(r => setStats(r.data.data)).catch(() => {});
-        api.get('/incidents', { params: { limit: 5, sort: '-createdAt' } }).then(r => setLatest(r.data.data)).catch(() => {});
+        api.get('/incidents', { params: { limit: 5, sort: '-createdAt' } }).then(r => setLatest(r.data.data)).catch(() => setLatest([]));
     }, []);
 
     return (
         <PageTransition>
-            {/* Hero */}
-            <Container className="pb-20 pt-12 sm:pt-20">
-                <div className="grid gap-16 lg:grid-cols-[1.25fr_1fr] lg:items-end">
+            {/* Hero: the title, with the city playing out a report beside it */}
+            <section className="relative flex flex-col overflow-hidden bg-navy text-white lg:min-h-[calc(100dvh-4rem)] lg:justify-center">
+                <CityScene className="relative order-2 h-[440px] lg:absolute lg:inset-0 lg:h-auto" focus={[0.5, 0.42]} wideX={0.7} cardClassName="bottom-5 right-5 lg:bottom-10 lg:right-10 xl:right-12" />
+                <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[72%] bg-gradient-to-r from-navy from-[58%] to-transparent lg:block" aria-hidden="true" />
+                <motion.div
+                    initial={{ opacity: 0, x: -24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.7, ease: EASE }}
+                    className="relative z-10 order-1 px-5 py-12 sm:px-8 sm:py-16 lg:w-[48%] xl:px-12"
+                >
+                    <h1 className="text-[clamp(2.9rem,5.6vw,6.25rem)] font-extrabold leading-[0.98] text-white">
+                        Report what you see. Watch it get resolved.
+                    </h1>
+                    <p className="mt-6 max-w-lg text-xl leading-relaxed text-white/85">
+                        Pin a fire, crash or hazard on the map. People nearby confirm it, and responders take the most urgent first.
+                    </p>
+                    <div className="mt-9 flex flex-wrap gap-3">
+                        <Button to="/report" variant="report" size="lg"><Plus className="h-5 w-5" strokeWidth={2.5} /> Report an incident</Button>
+                        <Button to="/dashboard" variant="on-navy" size="lg">See live incidents</Button>
+                    </div>
+                    <p className="mt-6 max-w-lg text-white/75">You don't need an account to report. If anyone is in danger, call 112 or 911 first.</p>
+                </motion.div>
+            </section>
+
+            {/* Real, current incidents */}
+            <section className="bg-white">
+                <Container className="grid gap-10 py-16 lg:grid-cols-[4fr_8fr] lg:gap-16 lg:py-20">
                     <div>
-                        <motion.div
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.6, ease: EASE }}
-                            className="mb-8 inline-flex items-center gap-2.5 text-sm text-ink-muted"
-                        >
-                            <Dot color="#E5402A" pulse />
-                            <span>
-                                {stats ? <><strong className="font-semibold text-ink">{stats.openIncidents}</strong> open incidents right now</> : 'Live incident network'}
-                            </span>
-                        </motion.div>
-
-                        <h1 className="font-display text-[clamp(2.75rem,7vw,5.75rem)] font-semibold leading-[0.95] tracking-tightest">
-                            <SplitWords text="See something." />
-                            <br />
-                            <SplitWords text="Report it" delay={0.15} />
-                            <span className="font-serif font-normal italic tracking-normal text-signal">
-                                <SplitWords text="in seconds." delay={0.3} />
-                            </span>
-                        </h1>
-
-                        <motion.p
-                            initial={{ opacity: 0, y: 12 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.7, ease: EASE, delay: 0.45 }}
-                            className="mt-8 max-w-xl text-lg leading-relaxed text-ink-muted"
-                        >
-                            Incident Tracker connects citizens and responders in real time. Report fires, accidents and hazards,
-                            confirm what others see, and follow every incident until it's resolved.
-                        </motion.p>
-
-                        <motion.div
-                            initial={{ opacity: 0, y: 12 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.7, ease: EASE, delay: 0.55 }}
-                            className="mt-10 flex flex-wrap gap-3"
-                        >
-                            <Button to="/report" variant="signal" size="lg">
-                                Report an incident <ArrowRight className="h-4 w-4" />
-                            </Button>
-                            <Button to="/dashboard" variant="outline" size="lg">View live feed</Button>
-                        </motion.div>
-                    </div>
-
-                    {/* Latest reports (real data) */}
-                    <motion.aside
-                        initial={{ opacity: 0, x: 20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.8, ease: EASE, delay: 0.35 }}
-                    >
-                        <div className="mb-3 flex items-center justify-between">
-                            <span className="eyebrow">Latest reports</span>
-                            <Link to="/dashboard" className="link-underline text-[13px] font-medium text-ink-soft">All incidents</Link>
-                        </div>
-                        <motion.ul variants={staggerParent} initial="hidden" animate="show" className="divide-y divide-line border-y border-line">
-                            {latest.length === 0 && (
-                                <li className="py-6 text-sm text-ink-muted">No reports yet. Be the first to report something in your area.</li>
-                            )}
-                            {latest.map(inc => (
-                                <motion.li key={inc._id} variants={staggerItem}>
-                                    <Link to={`/incident/${inc._id}`} className="group flex items-center gap-4 py-4">
-                                        <span className="h-10 w-1 shrink-0 rounded-full" style={{ background: SEVERITY_COLORS[inc.severity] }} />
-                                        <div className="min-w-0 flex-1">
-                                            <div className="truncate text-[15px] font-medium group-hover:text-signal">{inc.title}</div>
-                                            <div className="mt-0.5 text-[13px] text-ink-muted">
-                                                {TYPE_LABELS[inc.type]} · {formatRelativeTime(inc.createdAt)}
-                                            </div>
-                                        </div>
-                                        <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-faint transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink" />
-                                    </Link>
-                                </motion.li>
+                        <h2 className="text-4xl leading-tight sm:text-5xl">Happening now</h2>
+                        <p className="mt-3 text-lg text-ink-muted">The latest reports from the community.</p>
+                        <dl className="mt-8 grid grid-cols-3 gap-4 lg:grid-cols-1">
+                            {[['Open', stats?.openIncidents], ['Resolved', stats?.resolvedIncidents], ['Reported in the last 24 hours', stats?.recentIncidents]].map(([label, value]) => (
+                                <div key={label} className="flex flex-col-reverse justify-end lg:flex-row-reverse lg:items-baseline lg:gap-3">
+                                    <dt className="text-ink-muted">{label}</dt>
+                                    <dd className="font-display text-4xl font-bold lg:min-w-12"><AnimatedNumber value={value ?? 0} /></dd>
+                                </div>
                             ))}
-                        </motion.ul>
-                    </motion.aside>
-                </div>
-            </Container>
-
-            {/* Incident types marquee */}
-            <div className="overflow-hidden border-y border-line py-5" aria-hidden="true">
-                <div className="flex w-max animate-marquee gap-12 whitespace-nowrap">
-                    {[...INCIDENT_TYPE_OPTIONS, ...INCIDENT_TYPE_OPTIONS, ...INCIDENT_TYPE_OPTIONS, ...INCIDENT_TYPE_OPTIONS].map((t, i) => (
-                        <span key={i} className="flex items-center gap-3 font-display text-2xl font-medium tracking-tight text-ink-faint">
-                            <span className="h-2 w-2 rounded-full" style={{ background: t.color }} />
-                            {t.label}
-                        </span>
-                    ))}
-                </div>
-            </div>
-
-            {/* How it works */}
-            <Container className="py-24">
-                <Reveal>
-                    <p className="eyebrow mb-4">How it works</p>
-                    <h2 className="max-w-2xl text-4xl font-semibold leading-tight tracking-tightest sm:text-5xl">
-                        From first report to <span className="font-serif font-normal italic">resolved</span>, in the open.
-                    </h2>
-                </Reveal>
-                <div className="mt-16 grid gap-12 md:grid-cols-3 md:gap-0 md:divide-x md:divide-line">
-                    {STEPS.map((step, i) => (
-                        <Reveal key={step.n} delay={i * 0.1} className="md:px-10 md:first:pl-0 md:last:pr-0">
-                            <div className="font-mono text-sm text-signal">{step.n}</div>
-                            <h3 className="mt-4 text-2xl font-semibold tracking-tight">{step.title}</h3>
-                            <p className="mt-3 leading-relaxed text-ink-muted">{step.body}</p>
-                        </Reveal>
-                    ))}
-                </div>
-            </Container>
-
-            {/* Live numbers */}
-            <Container>
-                <Reveal>
-                    <StatRow>
-                        <Stat label="Incidents reported" value={<AnimatedNumber value={stats?.totalIncidents ?? 0} />} />
-                        <Stat label="Resolved" value={<AnimatedNumber value={stats?.resolvedIncidents ?? 0} />} tone="#2F9E6E" />
-                        <Stat label="Confirmed by community" value={<AnimatedNumber value={stats?.communityVerified ?? 0} />} />
-                        <Stat label="Last 24 hours" value={<AnimatedNumber value={stats?.recentIncidents ?? 0} />} tone="#E5402A" />
-                    </StatRow>
-                </Reveal>
-            </Container>
-
-            {/* Features */}
-            <Container className="py-24">
-                <div className="grid gap-16 lg:grid-cols-[1fr_2fr]">
-                    <Reveal className="lg:sticky lg:top-28 lg:self-start">
-                        <p className="eyebrow mb-4">Features</p>
-                        <h2 className="text-4xl font-semibold leading-tight tracking-tightest">
-                            Everything a report needs. <span className="font-serif font-normal italic text-ink-soft">Nothing it doesn't.</span>
-                        </h2>
-                    </Reveal>
-                    <div className="grid gap-x-12 sm:grid-cols-2">
-                        {FEATURES.map((f, i) => (
-                            <Reveal key={f.title} delay={(i % 2) * 0.08} className="border-t border-line py-8">
-                                <f.icon className="h-5 w-5 text-signal" strokeWidth={1.75} />
-                                <h3 className="mt-5 text-lg font-semibold tracking-tight">{f.title}</h3>
-                                <p className="mt-2 leading-relaxed text-ink-muted">{f.body}</p>
-                            </Reveal>
-                        ))}
+                        </dl>
                     </div>
-                </div>
-            </Container>
-
-            {/* Responders band */}
-            <section className="bg-ink text-paper">
-                <Container className="grid gap-12 py-24 lg:grid-cols-2 lg:items-center">
-                    <Reveal>
-                        <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-paper/50">For responders</p>
-                        <h2 className="text-4xl font-semibold leading-tight tracking-tightest text-paper sm:text-5xl">
-                            One queue, <span className="font-serif font-normal italic text-signal">sorted by urgency.</span>
-                        </h2>
-                        <p className="mt-6 max-w-lg text-lg leading-relaxed text-paper/60">
-                            Priority combines incident type, severity, community confirmations and time waiting.
-                            Assign units, post internal notes and close incidents from the command console.
-                        </p>
-                        <div className="mt-10">
-                            <Button to="/admin" variant="signal" size="lg">
-                                Open command console <ArrowRight className="h-4 w-4" />
-                            </Button>
-                        </div>
-                    </Reveal>
-                    <Reveal delay={0.15}>
-                        <ul className="divide-y divide-paper/10 border-y border-paper/10">
-                            {[
-                                ['critical', 'Fire', 'Smoke from 3rd floor, alarms ringing', '25.0'],
-                                ['high', 'Accident', 'Two-car collision, lane blocked', '17.0'],
-                                ['medium', 'Infrastructure', 'Large pothole on main road', '10.0']
-                            ].map(([sev, type, title, score]) => (
-                                <li key={title} className="flex items-center gap-5 py-5">
-                                    <span className="w-12 font-mono text-sm tabular-nums text-paper/50">{score}</span>
-                                    <div className="min-w-0 flex-1">
-                                        <div className="truncate font-medium text-paper">{title}</div>
-                                        <div className="mt-1 text-[13px] text-paper/50">{type}</div>
-                                    </div>
-                                    <SeverityTag severity={sev} />
+                    <div>
+                        {latest?.length === 0 && <p className="border-t border-line py-8 text-lg text-ink-muted">Nothing has been reported yet. New reports appear here.</p>}
+                        <ul className="border-t border-line">
+                            {latest?.map(inc => (
+                                <li key={inc._id} className="border-b border-line">
+                                    <Link to={`/incident/${inc._id}`} className="group flex items-center gap-4 py-4 sm:gap-6">
+                                        <TypeIcon type={inc.type} className="h-6 w-6 shrink-0 text-ink-soft" />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="truncate text-lg font-semibold group-hover:text-beacon">{inc.title}</div>
+                                            <div className="truncate text-ink-muted">{TYPE_LABELS[inc.type]}, {formatRelativeTime(inc.createdAt).toLowerCase()}{inc.location?.address && `, ${inc.location.address}`}</div>
+                                        </div>
+                                        <span title={`${SEVERITY_LABELS[inc.severity]} severity`}><SeverityBars severity={inc.severity} /><span className="sr-only">{SEVERITY_LABELS[inc.severity]} severity</span></span>
+                                        <StatusTag status={inc.status} className="hidden sm:inline-flex" />
+                                        <ArrowRight className="h-5 w-5 shrink-0 text-line-strong transition-transform group-hover:translate-x-1 group-hover:text-beacon" />
+                                    </Link>
                                 </li>
                             ))}
                         </ul>
-                        <p className="mt-4 flex items-center gap-2 text-[13px] text-paper/40">
-                            <Users className="h-3.5 w-3.5" /> Example queue. Responder access is granted by an administrator.
-                        </p>
-                    </Reveal>
+                        <Link to="/dashboard" className="link mt-6 inline-block text-lg">Open the dashboard</Link>
+                    </div>
                 </Container>
             </section>
 
-            {/* Final CTA */}
-            <Container className="py-28 text-center">
-                <Reveal>
-                    <h2 className="mx-auto max-w-3xl text-5xl font-semibold leading-[1.02] tracking-tightest sm:text-6xl">
-                        Help your community <span className="font-serif font-normal italic text-signal">respond faster.</span>
-                    </h2>
-                    <div className="mt-10 flex flex-wrap justify-center gap-3">
-                        <Button to="/signup" size="lg">Create a free account</Button>
-                        <Button to="/report" variant="outline" size="lg">Report without an account</Button>
-                    </div>
-                </Reveal>
+            {/* The stages of a report, along a road */}
+            <Container className="py-16 lg:py-20">
+                <h2 className="text-4xl leading-tight sm:text-5xl">How a report gets resolved</h2>
+                <ol className="mt-10 grid gap-8 md:grid-cols-4 md:gap-0">
+                    {STEPS.map((step, i) => (
+                        <li key={step.title} className="relative pl-12 md:pl-0 md:pr-8">
+                            <span className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full bg-navy font-display text-lg font-bold text-hivis md:static">{i + 1}</span>
+                            {i < STEPS.length - 1 && (
+                                <span className="absolute -bottom-7 left-[15px] top-10 border-l-2 border-dashed border-line-strong md:bottom-auto md:left-11 md:right-3 md:top-[15px] md:border-l-0 md:border-t-2" aria-hidden="true" />
+                            )}
+                            <h3 className="text-2xl md:mt-4">{step.title}</h3>
+                            <p className="mt-1 text-lg text-ink-muted">{step.body}</p>
+                        </li>
+                    ))}
+                </ol>
             </Container>
+
+            {/* Two audiences, edge to edge */}
+            <section className="-mb-16 grid lg:grid-cols-2">
+                <div className="flex flex-col bg-hivis px-5 py-14 sm:px-8 lg:py-20 xl:px-12">
+                    <h2 className="text-4xl leading-tight sm:text-5xl">If you live here</h2>
+                    <Points items={NEIGHBOURS} />
+                    <div className="mt-auto pt-10">
+                        {user
+                            ? <Button to="/profile" size="lg" className="!bg-ink hover:!bg-navy">See your reports</Button>
+                            : <Button to="/signup" size="lg" className="!bg-ink hover:!bg-navy">Create a free account</Button>}
+                    </div>
+                </div>
+                <div className="flex flex-col bg-beacon px-5 py-14 text-white sm:px-8 lg:py-20 xl:px-12">
+                    <h2 className="text-4xl leading-tight text-white sm:text-5xl">If you respond</h2>
+                    <Points items={RESPONDERS} light />
+                    <div className="mt-auto pt-10">
+                        {isStaff(user)
+                            ? <Button to="/admin" variant="on-navy" size="lg">Open the dispatch console</Button>
+                            : <Button to="/contact" variant="on-navy" size="lg">Ask for responder access</Button>}
+                    </div>
+                </div>
+            </section>
         </PageTransition>
     );
 };

@@ -7,7 +7,7 @@ const startDocument = (title) => {
     const pageWidth = doc.internal.pageSize.getWidth();
 
     doc.setFontSize(22);
-    doc.setTextColor(41, 128, 185); // Blue
+    doc.setTextColor(16, 48, 110); // navy
     doc.text(title, MARGIN, 20);
 
     doc.setFontSize(10);

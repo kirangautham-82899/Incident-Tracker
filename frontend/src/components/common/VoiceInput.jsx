@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff } from 'lucide-react';
+import { Mic, Square } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { Button } from '../ui';
 
 const VoiceInput = ({ onTranscript }) => {
     const [isListening, setIsListening] = useState(false);
@@ -43,30 +44,14 @@ const VoiceInput = ({ onTranscript }) => {
     };
 
     return (
-        <button
-            type="button"
+        <Button
+            size="sm"
+            variant={isListening ? 'danger' : 'outline'}
             onClick={() => (isListening ? recognitionRef.current.stop() : start())}
             aria-pressed={isListening}
-            title={isListening ? 'Stop voice input' : 'Dictate with your voice'}
-            className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${isListening
-                ? 'bg-signal text-white'
-                : 'text-ink-muted ring-1 ring-inset ring-line-strong hover:text-ink hover:ring-ink'}`}
         >
-            {isListening ? (
-                <>
-                    <span className="relative flex h-2 w-2">
-                        <span className="absolute inset-0 animate-pulse-dot rounded-full bg-white" />
-                        <span className="relative h-2 w-2 rounded-full bg-white" />
-                    </span>
-                    Listening… tap to stop
-                    <MicOff className="h-3.5 w-3.5" />
-                </>
-            ) : (
-                <>
-                    <Mic className="h-3.5 w-3.5" /> Dictate
-                </>
-            )}
-        </button>
+            {isListening ? <><Square className="h-3.5 w-3.5 fill-current" /> Stop dictating</> : <><Mic className="h-4 w-4" /> Dictate</>}
+        </Button>
     );
 };
 

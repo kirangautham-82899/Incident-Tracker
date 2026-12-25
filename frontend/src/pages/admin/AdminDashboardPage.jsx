@@ -1,58 +1,49 @@
-import { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useSearchParams } from 'react-router-dom';
 import DispatchConsole from '../../components/admin/DispatchConsole';
 import UserManagement from '../../components/admin/UserManagement';
 import AnalyticsPanel from '../../components/analytics/AnalyticsPanel';
 import useAuthStore from '../../stores/authStore';
+import { SEVERITY_COLORS } from '../../utils/constants';
+import { useLiveConnected } from '../../utils/socket';
 import { useStats } from '../../utils/useStats';
 import { formatHours } from '../../utils/helpers';
-import { Container, PageHeader, RoleTag, Stat, StatRow, Tabs } from '../../components/ui';
-import { AnimatedNumber, EASE, PageTransition } from '../../components/ui/motion';
+import { Container, LiveIndicator, PageHeader, Stat, StatRow, Tabs } from '../../components/ui';
+import { AnimatedNumber, PageTransition } from '../../components/ui/motion';
 
 const AdminDashboardPage = () => {
-    const { user } = useAuthStore();
-    const isAdmin = user?.role === 'admin';
-    const [tab, setTab] = useState('dispatch');
+    const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
     const stats = useStats();
+    const isLive = useLiveConnected();
 
     const tabs = [
-        { value: 'dispatch', label: 'Dispatch queue' },
-        { value: 'analytics', label: 'Analytics' },
-        ...(isAdmin ? [{ value: 'users', label: 'Users & roles' }] : [])
+        { value: 'dispatch', label: 'Queue' },
+        { value: 'analytics', label: 'Performance' },
+        ...(isAdmin ? [{ value: 'users', label: 'Users and roles' }] : [])
     ];
+    // The tab lives in the address bar, so reload and Back keep it
+    const [params, setParams] = useSearchParams();
+    const tab = tabs.some(t => t.value === params.get('tab')) ? params.get('tab') : 'dispatch';
 
     return (
-        <PageTransition className="pb-20">
+        <PageTransition className="pb-16">
             <Container>
-                <PageHeader
-                    eyebrow={<span className="flex items-center gap-3">Command console <RoleTag role={user?.role} /></span>}
-                    title="Respond by"
-                    accent="priority."
-                    description="Highest-priority open incidents first. Priority combines type, severity, community confirmations and time waiting."
-                />
+                <PageHeader title="Dispatch" meta={<LiveIndicator live={isLive} />} description="Open incidents, most urgent first." />
 
-                <StatRow className="mb-10">
-                    <Stat label="Open" value={<AnimatedNumber value={stats?.openIncidents ?? 0} />} />
-                    <Stat label="Unassigned" value={<AnimatedNumber value={stats?.unassignedOpen ?? 0} />} tone={stats?.unassignedOpen ? '#E5402A' : undefined} hint="Need a responder" />
-                    <Stat label="High / critical" value={<AnimatedNumber value={stats?.criticalOpen ?? 0} />} tone="#D7262E" />
-                    <Stat label="Avg. resolve" value={formatHours(stats?.avgResolutionTimeHours)} hint={stats?.activeResponders !== undefined ? `${stats.activeResponders} active responders` : undefined} />
-                </StatRow>
+                <Tabs tabs={tabs} value={tab} onChange={(value) => setParams(value === 'dispatch' ? {} : { tab: value })} className="mb-6 !border-line-strong" />
 
-                <Tabs tabs={tabs} value={tab} onChange={setTab} className="mb-6" />
-
-                <AnimatePresence mode="wait">
-                    <motion.div
-                        key={tab}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.3, ease: EASE }}
-                    >
-                        {tab === 'dispatch' && <DispatchConsole />}
-                        {tab === 'analytics' && <AnalyticsPanel />}
-                        {tab === 'users' && isAdmin && <UserManagement />}
-                    </motion.div>
-                </AnimatePresence>
+                {tab === 'dispatch' && (
+                    <>
+                        <StatRow className="mb-6">
+                            <Stat label="Open" value={<AnimatedNumber value={stats?.openIncidents ?? 0} />} hint={`${stats?.inProgressIncidents ?? 0} in progress`} />
+                            <Stat label="Unassigned" value={<AnimatedNumber value={stats?.unassignedOpen ?? 0} />} hint="Need a responder" />
+                            <Stat label="High or critical" value={<AnimatedNumber value={stats?.criticalOpen ?? 0} />} tone={stats?.criticalOpen ? SEVERITY_COLORS.critical : undefined} hint="Open and urgent" />
+                            <Stat label="Average time to resolve" value={formatHours(stats?.avgResolutionTimeHours)} hint={`${stats?.activeResponders ?? 0} active responders`} />
+                        </StatRow>
+                        <DispatchConsole />
+                    </>
+                )}
+                {tab === 'analytics' && <AnalyticsPanel />}
+                {tab === 'users' && <UserManagement />}
             </Container>
         </PageTransition>
     );

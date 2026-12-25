@@ -51,9 +51,7 @@ const SECTIONS = [
 
 const TermsPage = () => (
     <DocPage
-        eyebrow="Legal"
-        title="Terms of"
-        accent="service."
+        title="Terms of service"
         description="The ground rules for reporting and responding on Incident Tracker."
         sections={SECTIONS}
         updated="November 2026"

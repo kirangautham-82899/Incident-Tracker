@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Inbox, RefreshCw, Search, X } from 'lucide-react';
+import { Inbox, Search, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useIncidentStore from '../../stores/incidentStore';
-import IncidentRow from './IncidentCard';
+import IncidentRow from './IncidentRow';
 import IncidentDetailModal from './IncidentDetailModal';
-import { Button, EmptyState, IconButton, Select, Spinner, Tabs } from '../ui';
+import { Button, EmptyState, Select, Spinner, Tabs } from '../ui';
 import { INCIDENT_TYPE_OPTIONS, SEVERITY_OPTIONS, OPEN_STATUSES } from '../../utils/constants';
 
 const STATUS_TABS = [
@@ -16,10 +16,10 @@ const STATUS_TABS = [
     { value: 'resolved', label: 'Resolved' }
 ];
 
-const IncidentList = () => {
-    const { incidents, total, filters, setFilters, fetchIncidents, verifyIncident, isLoading, hasLoaded, error } = useIncidentStore();
+// sheet: { openId, open, close } from useIncidentSheet
+const IncidentList = ({ sheet }) => {
+    const { incidents, total, filters, setFilters, fetchIncidents, verifyIncident, hasLoaded, error } = useIncidentStore();
     const [searchText, setSearchText] = useState(filters.search);
-    const [selectedId, setSelectedId] = useState(null);
 
     useEffect(() => {
         fetchIncidents();
@@ -51,75 +51,74 @@ const IncidentList = () => {
         (!filters.severity || inc.severity === filters.severity) &&
         (!filters.status || (filters.status === 'open' ? OPEN_STATUSES.includes(inc.status) : inc.status === filters.status))
     );
-    const selected = incidents.find(i => i._id === selectedId);
+    const selected = incidents.find(i => i._id === sheet.openId);
 
     return (
-        <div>
-            <Tabs tabs={STATUS_TABS} value={filters.status} onChange={(status) => setFilters({ status })} />
+        <section className="panel min-w-0 self-start overflow-hidden" aria-label="Incidents">
+            <Tabs tabs={STATUS_TABS} value={filters.status} onChange={(status) => setFilters({ status })} className="px-2 sm:px-3" />
 
-            <div className="flex flex-wrap items-center gap-3 py-5">
-                <div className="relative min-w-[220px] flex-1">
-                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+            <div className="flex flex-wrap gap-2.5 p-4 sm:px-5">
+                <div className="relative min-w-[200px] flex-[1_1_100%] 2xl:flex-1">
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-faint" />
                     <input
+                        type="search"
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
-                        placeholder="Search by title, place or #ID"
+                        placeholder="Search by title, place or ID"
                         aria-label="Search incidents"
-                        className="field pl-10"
+                        className="field !pl-10"
                     />
                 </div>
-                <Select aria-label="Type" value={filters.type} onChange={(e) => setFilters({ type: e.target.value })} className="w-auto">
+                <Select aria-label="Type" value={filters.type} onChange={(e) => setFilters({ type: e.target.value })} className="!w-auto flex-1 2xl:flex-none">
                     <option value="">All types</option>
                     {INCIDENT_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </Select>
-                <Select aria-label="Severity" value={filters.severity} onChange={(e) => setFilters({ severity: e.target.value })} className="w-auto">
+                <Select aria-label="Severity" value={filters.severity} onChange={(e) => setFilters({ severity: e.target.value })} className="!w-auto flex-1 2xl:flex-none">
                     <option value="">Any severity</option>
                     {SEVERITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </Select>
-                <Select aria-label="Sort" value={filters.sort} onChange={(e) => setFilters({ sort: e.target.value })} className="w-auto">
+                <Select aria-label="Sort" value={filters.sort} onChange={(e) => setFilters({ sort: e.target.value })} className="!w-auto flex-1 2xl:flex-none">
                     <option value="-createdAt">Newest</option>
                     <option value="-priority">Most urgent</option>
                     <option value="-verificationCount">Most confirmed</option>
                     <option value="createdAt">Oldest</option>
                 </Select>
-                <IconButton label="Refresh" onClick={() => fetchIncidents()}>
-                    <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-                </IconButton>
             </div>
 
-            <div className="flex items-center justify-between border-b border-line pb-3 text-[13px] text-ink-muted">
-                <span>{visible.length} of {total} incident{total === 1 ? '' : 's'}</span>
-                {hasFilters && (
-                    <button onClick={clearFilters} className="flex items-center gap-1 font-medium text-ink-soft hover:text-ink">
-                        <X className="h-3.5 w-3.5" /> Clear filters
+            {hasFilters && (
+                <div className="flex items-center justify-between border-t border-line bg-mist px-5 py-2 text-ink-muted">
+                    <span aria-live="polite">{visible.length} {visible.length === 1 ? 'incident matches' : 'incidents match'}</span>
+                    <button type="button" onClick={clearFilters} className="flex items-center gap-1 rounded font-semibold text-beacon hover:text-beacon-deep">
+                        <X className="h-4 w-4" /> Clear filters
                     </button>
-                )}
-            </div>
+                </div>
+            )}
 
-            {error && <p className="py-4 text-sm text-sev-critical">{error}</p>}
+            {error && <p className="border-t border-line bg-siren-soft px-5 py-3 font-medium text-siren-deep" role="alert">{error}</p>}
 
-            {!hasLoaded && isLoading ? (
+            {!hasLoaded ? (
                 <Spinner label="Loading incidents" />
             ) : visible.length === 0 ? (
                 <EmptyState
                     icon={Inbox}
                     title={hasFilters ? 'Nothing matches these filters' : 'No incidents reported yet'}
-                    action={hasFilters ? <Button variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button to="/report">Report an incident</Button>}
+                    action={hasFilters ? <Button variant="outline" onClick={clearFilters}>Clear filters</Button> : <Button variant="report" to="/report">Report an incident</Button>}
                 >
                     {hasFilters ? 'Try a different status or clear the search.' : 'New reports appear here automatically.'}
                 </EmptyState>
             ) : (
-                <ul>
+                <ul className="border-t border-line">
                     <AnimatePresence initial={false}>
                         {visible.map(incident => (
-                            <IncidentRow key={incident._id} incident={incident} onOpen={(i) => setSelectedId(i._id)} onVerify={handleVerify} />
+                            <IncidentRow key={incident._id} incident={incident} onOpen={() => sheet.open(incident._id)} onVerify={handleVerify} />
                         ))}
                     </AnimatePresence>
                 </ul>
             )}
+            {!hasFilters && total > visible.length && <p className="border-t border-line px-5 py-3 text-ink-muted">Showing the first {visible.length} of {total}. Search to find older incidents.</p>}
 
-            <IncidentDetailModal incident={selected} isOpen={Boolean(selected)} onClose={() => setSelectedId(null)} />
-        </div>
+            <IncidentDetailModal incident={selected} isOpen={Boolean(selected)} onClose={sheet.close} />
+        </section>
     );
 };
 

@@ -1,209 +1,170 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Menu, X, Plus, LogOut, User } from 'lucide-react';
+import { BarChart3, ChevronDown, LayoutDashboard, LogOut, Map as MapIcon, Menu, Plus, RadioTower, User, X } from 'lucide-react';
 import useAuthStore from '../../stores/authStore';
 import { isStaff } from '../../utils/constants';
-import { Button, cx } from '../ui';
+import { Avatar, Button, IconButton, RoleTag, cx } from '../ui';
 import { EASE } from '../ui/motion';
 import SOSButton from '../common/SOSButton';
+import Logo from './Logo';
 
-export const Logo = ({ className = '' }) => (
-    <Link to="/" className={cx('group flex items-center gap-2.5', className)} aria-label="Incident Tracker home">
-        <span className="relative flex h-7 w-7 items-center justify-center">
-            <span className="absolute inset-0 rounded-full bg-signal/15 transition-transform duration-500 ease-out group-hover:scale-125" />
-            <span className="relative h-2.5 w-2.5 rounded-full bg-signal" />
-            <span className="absolute h-2.5 w-2.5 animate-pulse-dot rounded-full bg-signal" />
-        </span>
-        <span className="font-display text-[17px] font-semibold tracking-tight">
-            Incident<span className="font-serif text-[19px] font-normal italic text-ink-soft">tracker</span>
-        </span>
-    </Link>
-);
+const DASHBOARD = { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard };
+const MAP = { to: '/map', label: 'Map', icon: MapIcon };
+const ANALYTICS = { to: '/analytics', label: 'Analytics', icon: BarChart3 };
+const CONSOLE = { to: '/admin', label: 'Dispatch', icon: RadioTower };
 
-const NAV_LINKS = [
-    { to: '/dashboard', label: 'Live feed' },
-    { to: '/map', label: 'Map' },
-    { to: '/analytics', label: 'Analytics' }
-];
+// Visitors only see the public views; Report and SOS join the bar after login
+const linksFor = (user) => {
+    if (!user) return [DASHBOARD, MAP];
+    return isStaff(user) ? [CONSOLE, DASHBOARD, MAP, ANALYTICS] : [DASHBOARD, MAP, ANALYTICS];
+};
 
 const Navbar = () => {
     const navigate = useNavigate();
-    const location = useLocation();
+    const { pathname } = useLocation();
     const { isAuthenticated, user, logout } = useAuthStore();
     // Menus remember the path they were opened on, so navigating closes them
-    const [openOn, setOpenOn] = useState(null);
-    const [menuOpenOn, setMenuOpenOn] = useState(null);
-    const open = openOn === location.pathname;
-    const menuOpen = menuOpenOn === location.pathname;
-    const setOpen = (fn) => setOpenOn(prev => ((typeof fn === 'function' ? fn(prev === location.pathname) : fn) ? location.pathname : null));
-    const setMenuOpen = (fn) => setMenuOpenOn(prev => ((typeof fn === 'function' ? fn(prev === location.pathname) : fn) ? location.pathname : null));
-    const [scrolled, setScrolled] = useState(false);
-    const menuRef = useRef(null);
+    const [mobileOn, setMobileOn] = useState(null);
+    const [accountOn, setAccountOn] = useState(null);
+    const mobileOpen = mobileOn === pathname;
+    const accountOpen = accountOn === pathname;
+    const accountRef = useRef(null);
 
-    const links = isStaff(user) ? [...NAV_LINKS, { to: '/admin', label: 'Command' }] : NAV_LINKS;
+    const links = linksFor(isAuthenticated ? user : null);
 
     useEffect(() => {
-        const onScroll = () => setScrolled(window.scrollY > 8);
-        onScroll();
-        window.addEventListener('scroll', onScroll, { passive: true });
-        return () => window.removeEventListener('scroll', onScroll);
-    }, []);
-
-    // Close the account menu on outside click
-    useEffect(() => {
-        if (!menuOpen) return undefined;
-        const onClick = (e) => !menuRef.current?.contains(e.target) && setMenuOpenOn(null);
+        if (!accountOpen && !mobileOpen) return undefined;
+        const onClick = (e) => !accountRef.current?.contains(e.target) && setAccountOn(null);
+        const onKey = (e) => e.key === 'Escape' && (setAccountOn(null), setMobileOn(null));
         document.addEventListener('mousedown', onClick);
-        return () => document.removeEventListener('mousedown', onClick);
-    }, [menuOpen]);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('mousedown', onClick);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [accountOpen, mobileOpen]);
 
     useEffect(() => {
-        document.body.style.overflow = open ? 'hidden' : '';
+        if (!mobileOpen) return undefined;
+        document.body.style.overflow = 'hidden';
         return () => { document.body.style.overflow = ''; };
-    }, [open]);
+    }, [mobileOpen]);
 
     const handleLogout = () => {
-        logout();
+        // Leave first: signing out on a protected page would redirect to the login page
         navigate('/');
+        setTimeout(logout, 0);
     };
 
     return (
-        <header
-            className={cx(
-                'sticky top-0 z-[1100] transition-[border-color] duration-300',
-                'bg-paper/85 backdrop-blur-xl', scrolled || open ? 'border-b border-line' : 'border-b border-transparent'
-            )}
-        >
-            <nav className="mx-auto flex h-16 max-w-page items-center justify-between gap-6 px-5 sm:px-8" aria-label="Main">
+        <header className="sticky top-0 z-[1100] border-b border-line bg-white">
+            <nav className="flex h-16 items-stretch gap-8 px-5 sm:px-8 xl:px-12" aria-label="Main">
                 <Logo />
 
-                <div className="hidden items-center gap-1 lg:flex">
+                <div className="hidden items-stretch gap-1 lg:flex">
                     {links.map(link => (
-                        <NavLink key={link.to} to={link.to} className="relative px-3.5 py-2 text-sm font-medium">
+                        <NavLink key={link.to} to={link.to} className="relative flex items-center px-3.5 font-semibold focus-visible:-outline-offset-4">
                             {({ isActive }) => (
                                 <>
+                                    <span className={cx('transition-colors', isActive ? 'text-ink' : 'text-ink-muted hover:text-ink')}>{link.label}</span>
                                     {isActive && (
-                                        <motion.span
-                                            layoutId="nav-pill"
-                                            className="absolute inset-0 rounded-full bg-paper-deep"
-                                            transition={{ type: 'spring', stiffness: 400, damping: 34 }}
-                                        />
+                                        <motion.span layoutId="nav-marker" className="absolute inset-x-2 -bottom-px h-1 bg-hivis" transition={{ type: 'spring', stiffness: 450, damping: 38 }} />
                                     )}
-                                    <span className={cx('relative transition-colors', isActive ? 'text-ink' : 'text-ink-muted hover:text-ink')}>
-                                        {link.label}
-                                    </span>
                                 </>
                             )}
                         </NavLink>
                     ))}
                 </div>
 
-                <div className="hidden items-center gap-2 lg:flex">
-                    {isAuthenticated && <SOSButton />}
-                    <Button to="/report" size="sm" variant="primary">
-                        <Plus className="h-4 w-4" /> Report
-                    </Button>
+                <div className="ml-auto flex items-center gap-2.5">
                     {isAuthenticated ? (
-                        <div className="relative" ref={menuRef}>
-                            <button
-                                onClick={() => setMenuOpen(v => !v)}
-                                className="ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-ink font-display text-sm font-semibold text-paper transition-transform hover:scale-105"
-                                aria-label="Account menu"
-                                aria-expanded={menuOpen}
-                            >
-                                {user?.name?.charAt(0).toUpperCase()}
-                            </button>
-                            <AnimatePresence>
-                                {menuOpen && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                                        transition={{ duration: 0.18, ease: EASE }}
-                                        className="absolute right-0 mt-2 w-60 origin-top-right rounded-2xl bg-white p-2 shadow-[0_24px_60px_-20px_rgba(22,22,26,0.35)] ring-1 ring-line"
-                                    >
-                                        <div className="px-3 py-2.5">
-                                            <div className="truncate text-sm font-semibold">{user?.name}</div>
-                                            <div className="truncate text-[13px] text-ink-muted">{user?.email}</div>
-                                        </div>
-                                        <div className="my-1 h-px bg-line" />
-                                        <Link to="/profile" className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink-soft hover:bg-paper-deep hover:text-ink">
-                                            <User className="h-4 w-4" /> Profile & reports
-                                        </Link>
-                                        <button onClick={handleLogout} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink-soft hover:bg-paper-deep hover:text-ink">
-                                            <LogOut className="h-4 w-4" /> Sign out
-                                        </button>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-                        </div>
+                        <>
+                            <SOSButton />
+                            <Button to="/report" size="sm" variant="report" className="hidden h-10 sm:inline-flex">
+                                <Plus className="h-[18px] w-[18px]" strokeWidth={2.5} /> Report
+                            </Button>
+                            <div className="relative hidden lg:block" ref={accountRef}>
+                                <button
+                                    type="button"
+                                    onClick={() => setAccountOn(accountOpen ? null : pathname)}
+                                    className="flex h-10 items-center gap-1.5 rounded-lg pl-1 pr-1.5 transition-colors hover:bg-mist-deep"
+                                    aria-label="Account menu"
+                                    aria-expanded={accountOpen}
+                                >
+                                    <Avatar name={user?.name} className="h-8 w-8 text-base" />
+                                    <ChevronDown className={cx('h-4 w-4 text-ink-muted transition-transform', accountOpen && 'rotate-180')} />
+                                </button>
+                                <AnimatePresence>
+                                    {accountOpen && (
+                                        <motion.div
+                                            initial={{ opacity: 0, y: -6 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={{ opacity: 0, y: -6 }}
+                                            transition={{ duration: 0.16, ease: EASE }}
+                                            className="absolute right-0 mt-2 w-72 overflow-hidden rounded-xl border border-line bg-white shadow-float"
+                                        >
+                                            <div className="border-b border-line bg-mist px-4 py-3.5">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="truncate font-semibold">{user?.name}</span>
+                                                    <RoleTag role={user?.role} />
+                                                </div>
+                                                <div className="truncate text-[15px] text-ink-muted">{user?.email}</div>
+                                            </div>
+                                            <div className="p-1.5">
+                                                <Link to="/profile" className="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium hover:bg-mist-deep">
+                                                    <User className="h-[18px] w-[18px] text-ink-muted" /> Profile and reports
+                                                </Link>
+                                                <button type="button" onClick={handleLogout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-medium hover:bg-mist-deep">
+                                                    <LogOut className="h-[18px] w-[18px] text-ink-muted" /> Log out
+                                                </button>
+                                            </div>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+                        </>
                     ) : (
                         <>
-                            <Link to="/login" className="link-underline px-2 text-sm font-medium text-ink-soft hover:text-ink">Log in</Link>
-                            <Button to="/signup" size="sm" variant="outline">Sign up</Button>
+                            <Button to="/login" state={pathname === '/' ? undefined : { from: pathname }} size="sm" variant="ghost" className="h-10">Log in</Button>
+                            <Button to="/signup" size="sm" className="hidden h-10 sm:inline-flex">Sign up</Button>
                         </>
                     )}
-                </div>
-
-                <div className="flex items-center gap-2 lg:hidden">
-                    {isAuthenticated && <SOSButton compact />}
-                    <button
-                        onClick={() => setOpen(v => !v)}
-                        className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-paper-deep"
-                        aria-label={open ? 'Close menu' : 'Open menu'}
-                        aria-expanded={open}
+                    <IconButton
+                        label={mobileOpen ? 'Close menu' : 'Open menu'}
+                        aria-expanded={mobileOpen}
+                        onClick={() => setMobileOn(mobileOpen ? null : pathname)}
+                        className="-mr-2 lg:hidden"
                     >
-                        {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-                    </button>
+                        {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+                    </IconButton>
                 </div>
             </nav>
 
-            {/* Mobile full-screen menu */}
             <AnimatePresence>
-                {open && (
+                {mobileOpen && (
                     <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="fixed inset-x-0 bottom-0 top-16 z-[1100] overflow-y-auto bg-paper lg:hidden"
+                        initial={{ opacity: 0, y: -8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ duration: 0.2, ease: EASE }}
+                        className="fixed inset-x-0 bottom-0 top-16 z-[1100] flex flex-col overflow-y-auto bg-white lg:hidden"
                     >
-                        <motion.ul
-                            initial="hidden"
-                            animate="show"
-                            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
-                            className="px-5 pt-6"
-                        >
-                            {[...links, { to: '/report', label: 'Report an incident' }, ...(isAuthenticated ? [{ to: '/profile', label: 'Profile' }] : [])].map(link => (
-                                <motion.li
-                                    key={link.to}
-                                    variants={{ hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } } }}
-                                    className="border-b border-line"
-                                >
-                                    <Link
-                                        to={link.to}
-                                        className={cx('flex items-center justify-between py-5 font-display text-3xl font-semibold tracking-tight', location.pathname === link.to ? 'text-signal' : 'text-ink')}
-                                    >
-                                        {link.label}
+                        <ul className="px-3 py-4 sm:px-6">
+                            {[...links, ...(isAuthenticated ? [{ to: '/profile', label: 'Profile and reports', icon: User }] : [])].map(({ to, label, icon: Icon }) => (
+                                <li key={to}>
+                                    <Link to={to} onClick={() => setMobileOn(null)} className={cx('flex items-center gap-4 rounded-lg px-3 py-3.5 text-xl font-semibold', pathname === to ? 'bg-beacon-soft text-beacon-deep' : 'text-ink')}>
+                                        <Icon className="h-5 w-5" /> {label}
                                     </Link>
-                                </motion.li>
+                                </li>
                             ))}
-                        </motion.ul>
-                        <div className="px-5 py-8">
+                        </ul>
+                        <div className="mt-auto space-y-3 border-t border-line bg-mist px-5 py-6 sm:px-8">
+                            <Button to="/report" variant="report" size="lg" className="w-full"><Plus className="h-5 w-5" /> Report an incident</Button>
                             {isAuthenticated ? (
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <div className="font-semibold">{user?.name}</div>
-                                        <div className="text-sm text-ink-muted">{user?.email}</div>
-                                    </div>
-                                    <Button variant="outline" onClick={handleLogout}><LogOut className="h-4 w-4" /> Sign out</Button>
-                                </div>
+                                <Button variant="outline" size="lg" onClick={handleLogout} className="w-full"><LogOut className="h-5 w-5" /> Log out</Button>
                             ) : (
-                                <div className="flex gap-3">
-                                    <Button to="/login" variant="outline" className="flex-1">Log in</Button>
-                                    <Button to="/signup" className="flex-1">Sign up</Button>
-                                </div>
+                                <Button to="/signup" size="lg" className="w-full">Sign up</Button>
                             )}
                         </div>
                     </motion.div>

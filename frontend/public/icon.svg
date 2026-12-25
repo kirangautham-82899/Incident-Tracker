@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1d4ed8"/>
-  <path d="M256 96c-70.7 0-128 57.3-128 128v96h256v-96c0-70.7-57.3-128-128-128z" fill="#ef4444"/>
-  <rect x="104" y="320" width="304" height="56" rx="16" fill="#f8fafc"/>
-  <circle cx="256" cy="224" r="40" fill="#fecaca"/>
-  <path d="M256 40v32M120 96l22 22M392 96l-22 22M64 224h32M416 224h32" stroke="#f8fafc" stroke-width="20" stroke-linecap="round"/>
+  <rect width="512" height="512" rx="112" fill="#10306E"/>
+  <clipPath id="p"><path d="M256 448C190 368 120 300 120 212a136 136 0 0 1 272 0c0 88-70 156-136 236z"/></clipPath>
+  <g clip-path="url(#p)">
+    <path fill="#FFD61F" d="M100 60h156v160H100zM256 220h156v240H256z"/>
+    <path fill="#1F5AF6" d="M256 60h156v160H256zM100 220h156v240H100z"/>
+  </g>
 </svg>

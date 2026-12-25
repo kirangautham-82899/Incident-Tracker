@@ -31,12 +31,12 @@ export const isStaff = (user) => Boolean(user && STAFF_ROLES.includes(user.role)
 export const AUTO_VERIFY_THRESHOLD = 3;
 
 export const INCIDENT_TYPE_OPTIONS = [
-    { value: INCIDENT_TYPES.ACCIDENT, label: 'Accident', emoji: '🚗', color: '#E06B1F' },
-    { value: INCIDENT_TYPES.FIRE, label: 'Fire', emoji: '🔥', color: '#D7262E' },
-    { value: INCIDENT_TYPES.MEDICAL, label: 'Medical', emoji: '🚑', color: '#2563EB' },
-    { value: INCIDENT_TYPES.INFRASTRUCTURE, label: 'Infrastructure', emoji: '🏗️', color: '#7C3AED' },
-    { value: INCIDENT_TYPES.SAFETY, label: 'Safety', emoji: '⚠️', color: '#C98A12' },
-    { value: INCIDENT_TYPES.OTHER, label: 'Other', emoji: '📌', color: '#6E6D76' }
+    { value: INCIDENT_TYPES.ACCIDENT, label: 'Accident', color: '#C2510A' },
+    { value: INCIDENT_TYPES.FIRE, label: 'Fire', color: '#D3212F' },
+    { value: INCIDENT_TYPES.MEDICAL, label: 'Medical', color: '#1F5AF6' },
+    { value: INCIDENT_TYPES.INFRASTRUCTURE, label: 'Infrastructure', color: '#6D3FD1' },
+    { value: INCIDENT_TYPES.SAFETY, label: 'Safety', color: '#956300' },
+    { value: INCIDENT_TYPES.OTHER, label: 'Other', color: '#52627D' }
 ];
 
 export const TYPE_COLORS = Object.fromEntries(INCIDENT_TYPE_OPTIONS.map(o => [o.value, o.color]));
@@ -61,6 +61,6 @@ export const STATUS_LABELS = Object.fromEntries(STATUS_OPTIONS.map(o => [o.value
 export const SEVERITY_LABELS = Object.fromEntries(SEVERITY_OPTIONS.map(o => [o.value, o.label]));
 
 // Hex colours (charts, map, dots)
-export const SEVERITY_COLORS = { low: '#2F9E6E', medium: '#C98A12', high: '#E06B1F', critical: '#D7262E' };
-export const STATUS_COLORS = { reported: '#B7791F', verified: '#2563EB', 'in-progress': '#7C3AED', resolved: '#2F9E6E', false: '#8A8A93' };
-export const ROLE_COLORS = { admin: '#E5402A', responder: '#2563EB', citizen: '#6E6D76', bot: '#7C3AED' };
+export const SEVERITY_COLORS = { low: '#0F7B5A', medium: '#956300', high: '#C2510A', critical: '#D3212F' };
+export const STATUS_COLORS = { reported: '#52627D', verified: '#1F5AF6', 'in-progress': '#6D3FD1', resolved: '#0F7B5A', false: '#7C889C' };
+export const ROLE_COLORS = { admin: '#10306E', responder: '#1F5AF6', citizen: '#52627D', bot: '#6D3FD1' };

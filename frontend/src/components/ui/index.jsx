@@ -1,8 +1,8 @@
 import React, { useId } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Loader2 } from 'lucide-react';
-import { EASE } from './motion';
+import { ArrowLeft, Car, CircleHelp, Construction, Flame, HeartPulse, Loader2, ShieldAlert } from 'lucide-react';
+import { useGoBack } from '../../utils/navigation';
 import {
     SEVERITY_COLORS, STATUS_COLORS, SEVERITY_LABELS, STATUS_LABELS, ROLE_COLORS, TYPE_COLORS, TYPE_LABELS
 } from '../../utils/constants';
@@ -11,26 +11,29 @@ export const cx = (...c) => c.filter(Boolean).join(' ');
 
 /* ---------- Buttons ---------- */
 
+// report = hi-vis yellow, used only for reporting an incident
 const BUTTON_VARIANTS = {
-    primary: 'bg-ink text-paper hover:bg-ink-soft',
-    signal: 'bg-signal text-white hover:bg-signal-deep',
-    outline: 'text-ink ring-1 ring-inset ring-line-strong hover:ring-ink hover:bg-white',
-    ghost: 'text-ink-soft hover:text-ink hover:bg-paper-deep',
-    danger: 'text-sev-critical ring-1 ring-inset ring-sev-critical/30 hover:bg-sev-critical/5'
+    primary: 'bg-beacon text-white hover:bg-beacon-deep',
+    report: 'bg-hivis text-ink hover:bg-hivis-deep',
+    outline: 'border border-line-strong bg-white text-ink hover:border-ink-faint hover:bg-mist',
+    ghost: 'text-ink-soft hover:bg-mist-deep hover:text-ink',
+    danger: 'bg-siren text-white hover:bg-siren-deep',
+    'danger-outline': 'border border-siren/40 bg-white text-siren hover:bg-siren-soft',
+    'on-navy': 'border border-white/40 text-white hover:border-white hover:bg-white/10'
 };
 const BUTTON_SIZES = {
-    sm: 'h-8 px-3 text-[13px] gap-1.5',
-    md: 'h-10 px-4 text-sm gap-2',
-    lg: 'h-12 px-6 text-[15px] gap-2.5'
+    sm: 'h-9 px-3.5 text-[15px] gap-1.5',
+    md: 'h-11 px-5 text-base gap-2',
+    lg: 'h-[52px] px-6 text-lg gap-2.5'
 };
 
 export const Button = React.forwardRef(({
     to, variant = 'primary', size = 'md', loading = false, className = '', children, disabled, ...props
 }, ref) => {
     const classes = cx(
-        'inline-flex select-none items-center justify-center whitespace-nowrap rounded-full font-medium',
-        'transition-[background-color,color,box-shadow,transform] duration-200 ease-out active:scale-[0.97]',
-        'disabled:pointer-events-none disabled:opacity-40',
+        'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-lg font-semibold',
+        'transition-[background-color,border-color,color,transform] duration-150 ease-out active:translate-y-px',
+        'disabled:pointer-events-none disabled:opacity-45',
         BUTTON_VARIANTS[variant], BUTTON_SIZES[size], className
     );
     const content = (
@@ -53,114 +56,129 @@ export const IconButton = ({ label, className = '', children, ...props }) => (
         type="button"
         aria-label={label}
         title={label}
-        className={cx('inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-paper-deep hover:text-ink', className)}
+        className={cx('inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-mist-deep hover:text-ink disabled:pointer-events-none disabled:opacity-40', className)}
         {...props}
     >
         {children}
     </button>
 );
 
-/* ---------- Badges & dots ---------- */
+// Returns to the previous page in the app, or to `fallback` on a direct visit
+export const BackButton = ({ fallback, className = '', children = 'Back' }) => {
+    const goBack = useGoBack(fallback);
+    return (
+        <button type="button" onClick={goBack} className={cx('group -ml-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 font-semibold text-ink-muted transition-colors hover:text-ink', className)}>
+            <ArrowLeft className="h-[18px] w-[18px] transition-transform group-hover:-translate-x-0.5" /> {children}
+        </button>
+    );
+};
 
-export const Dot = ({ color, pulse = false, className = '' }) => (
-    <span className={cx('relative inline-flex h-2 w-2 shrink-0', className)}>
-        {pulse && <span className="absolute inset-0 animate-pulse-dot rounded-full" style={{ background: color }} />}
-        <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: color }} />
-    </span>
-);
+// Log-in link that brings the visitor back to where they were
+export const LoginLink = ({ className = 'link', children = 'Log in' }) => {
+    const { pathname, search } = useLocation();
+    return <Link to="/login" state={{ from: pathname + search }} className={className}>{children}</Link>;
+};
 
-// Text badge with a coloured dot: no box, just colour + weight
-const Tag = ({ color, children, pulse, className = '' }) => (
-    <span className={cx('inline-flex items-center gap-1.5 text-[13px] font-medium', className)} style={{ color }}>
-        <Dot color={color} pulse={pulse} />
-        <span>{children}</span>
+/* ---------- Incident vocabulary ---------- */
+
+const TYPE_ICONS = { accident: Car, fire: Flame, medical: HeartPulse, infrastructure: Construction, safety: ShieldAlert, other: CircleHelp };
+
+export const TypeIcon = ({ type, className = 'h-5 w-5', ...props }) => {
+    const Icon = TYPE_ICONS[type] || CircleHelp;
+    return <Icon className={className} aria-hidden="true" {...props} />;
+};
+
+const LEVEL = { low: 1, medium: 2, high: 3, critical: 4 };
+
+// Four rising bars: severity reads without relying on colour
+export const SeverityBars = ({ severity, muted = false, className = '' }) => (
+    <span className={cx('inline-flex h-4 items-end gap-[3px]', className)} aria-hidden="true">
+        {[1, 2, 3, 4].map(n => (
+            <span
+                key={n}
+                className="w-1 rounded-[1px]"
+                style={{ height: `${n * 25}%`, background: n <= LEVEL[severity] ? (muted ? '#AEBDD3' : SEVERITY_COLORS[severity]) : '#D3DDEB' }}
+            />
+        ))}
     </span>
 );
 
 export const SeverityTag = ({ severity, className }) => (
-    <Tag color={SEVERITY_COLORS[severity]} pulse={severity === 'critical'} className={className}>
-        {SEVERITY_LABELS[severity] || severity}
-    </Tag>
+    <span className={cx('inline-flex items-center gap-2 font-semibold', className)} style={{ color: SEVERITY_COLORS[severity] }}>
+        <SeverityBars severity={severity} /> {SEVERITY_LABELS[severity] || severity}
+    </span>
 );
 
 export const StatusTag = ({ status, className }) => (
-    <Tag color={STATUS_COLORS[status]} className={className}>{STATUS_LABELS[status] || status}</Tag>
+    <span
+        className={cx('inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-semibold', className)}
+        style={{ color: status === 'false' ? '#52627D' : STATUS_COLORS[status], background: `${STATUS_COLORS[status]}17` }}
+    >
+        {STATUS_LABELS[status] || status}
+    </span>
 );
 
 export const TypeTag = ({ type, className }) => (
-    <Tag color={TYPE_COLORS[type]} className={className}>{TYPE_LABELS[type] || type}</Tag>
+    <span className={cx('inline-flex items-center gap-1.5 font-medium text-ink-soft', className)}>
+        <TypeIcon type={type} className="h-[18px] w-[18px]" style={{ color: TYPE_COLORS[type] }} /> {TYPE_LABELS[type] || type}
+    </span>
 );
 
-export const RoleTag = ({ role, className }) => (
-    <span
-        className={cx('rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider', className)}
-        style={{ color: ROLE_COLORS[role] || ROLE_COLORS.citizen, background: `${ROLE_COLORS[role] || ROLE_COLORS.citizen}14` }}
-    >
-        {role === 'bot' ? 'assistant' : role}
+export const RoleTag = ({ role, className }) => {
+    const color = ROLE_COLORS[role] || ROLE_COLORS.citizen;
+    return (
+        <span className={cx('rounded px-1.5 py-0.5 text-[13px] font-semibold capitalize leading-tight', className)} style={{ color, background: `${color}17` }}>
+            {role === 'bot' ? 'assistant' : role}
+        </span>
+    );
+};
+
+export const LiveIndicator = ({ live, className = '' }) => (
+    <span className={cx('inline-flex items-center gap-2 text-[15px] font-medium text-ink-muted', className)}>
+        <span className="relative flex h-2.5 w-2.5">
+            {live && <span className="absolute inset-0 animate-pulse-dot rounded-full bg-sev-low" />}
+            <span className={cx('relative h-2.5 w-2.5 rounded-full', live ? 'bg-sev-low' : 'bg-line-strong')} />
+        </span>
+        {live ? 'Live' : 'Updates every 20 seconds'}
+    </span>
+);
+
+export const Avatar = ({ name, className = 'h-9 w-9 text-base' }) => (
+    <span className={cx('flex shrink-0 items-center justify-center rounded-lg bg-navy font-display font-bold text-white', className)} aria-hidden="true">
+        {name?.charAt(0).toUpperCase()}
     </span>
 );
 
 /* ---------- Page structure ---------- */
 
+// Pages use the full width of the screen
 export const Container = ({ className = '', children }) => (
-    <div className={cx('mx-auto w-full max-w-page px-5 sm:px-8', className)}>{children}</div>
+    <div className={cx('w-full px-5 sm:px-8 xl:px-12', className)}>{children}</div>
 );
 
-export const PageHeader = ({ eyebrow, title, accent, description, actions, className = '' }) => (
-    <header className={cx('pb-8 pt-10 sm:pb-10 sm:pt-14', className)}>
-        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <div className="max-w-2xl">
-                {eyebrow && (
-                    <motion.p
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, ease: EASE }}
-                        className="eyebrow mb-3"
-                    >
-                        {eyebrow}
-                    </motion.p>
-                )}
-                <motion.h1
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, ease: EASE, delay: 0.05 }}
-                    className="text-4xl font-semibold leading-[1.05] tracking-tightest sm:text-5xl"
-                >
-                    {title}{accent && <> <span className="font-serif font-normal italic tracking-normal text-ink-soft">{accent}</span></>}
-                </motion.h1>
-                {description && (
-                    <motion.p
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6, ease: EASE, delay: 0.12 }}
-                        className="mt-4 text-[15px] leading-relaxed text-ink-muted sm:text-base"
-                    >
-                        {description}
-                    </motion.p>
-                )}
+export const PageHeader = ({ title, description, actions, back = true, fallback, meta }) => (
+    <header className="pb-6 pt-6 sm:pt-8">
+        {back && <BackButton fallback={fallback} className="mb-3" />}
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <h1 className="text-4xl leading-tight sm:text-[2.75rem]">{title}</h1>
+                    {meta}
+                </div>
+                {description && <p className="mt-1.5 max-w-3xl text-lg text-ink-muted">{description}</p>}
             </div>
-            {actions && (
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.6, delay: 0.2 }}
-                    className="flex flex-wrap items-center gap-3 md:flex-nowrap md:shrink-0"
-                >
-                    {actions}
-                </motion.div>
-            )}
+            {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
         </div>
     </header>
 );
 
-// Section separated by a hairline rule; optional side heading
-export const Section = ({ title, description, aside, className = '', children }) => (
-    <section className={cx('border-t border-line py-10', className)}>
+export const Panel = ({ title, description, aside, className = '', children }) => (
+    <section className={cx('panel p-5 sm:p-6', className)}>
         {(title || aside) && (
-            <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    {title && <h2 className="text-xl font-semibold tracking-tight">{title}</h2>}
-                    {description && <p className="mt-1 text-sm text-ink-muted">{description}</p>}
+                    {title && <h2 className="text-xl">{title}</h2>}
+                    {description && <p className="mt-0.5 text-[15px] text-ink-muted">{description}</p>}
                 </div>
                 {aside}
             </div>
@@ -172,39 +190,32 @@ export const Section = ({ title, description, aside, className = '', children })
 /* ---------- Data display ---------- */
 
 export const Stat = ({ label, value, hint, tone }) => (
-    <div className="min-w-0">
-        <div className="eyebrow mb-2">{label}</div>
-        <div className="font-display text-4xl font-semibold tracking-tightest tabular-nums" style={tone ? { color: tone } : undefined}>
-            {value}
-        </div>
-        {hint && <div className="mt-1 text-[13px] text-ink-muted">{hint}</div>}
+    <div className="min-w-0 px-5 py-4 sm:px-6">
+        <div className="text-[15px] font-medium text-ink-muted">{label}</div>
+        <div className="mt-0.5 font-display text-4xl font-bold leading-tight" style={tone ? { color: tone } : undefined}>{value}</div>
+        {hint && <div className="text-sm text-ink-faint">{hint}</div>}
     </div>
 );
 
-// Row of stats divided by vertical rules
+// One panel of figures, split by rules
 export const StatRow = ({ children, className = '' }) => (
-    <div className={cx('grid grid-cols-2 gap-x-6 gap-y-8 border-y border-line py-8 md:grid-cols-4 md:divide-x md:divide-line md:gap-0 [&>*]:md:px-8 [&>*:first-child]:md:pl-0', className)}>
+    <div className={cx('panel grid grid-cols-2 overflow-hidden lg:grid-cols-4 [&>*]:border-line [&>*:nth-child(even)]:border-l [&>*:nth-child(n+3)]:border-t lg:[&>*:nth-child(n+2)]:border-l lg:[&>*:nth-child(n+3)]:border-t-0', className)}>
         {children}
     </div>
 );
 
 export const EmptyState = ({ icon: Icon, title, children, action }) => (
-    <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: EASE }}
-        className="flex flex-col items-center py-20 text-center"
-    >
-        {Icon && <Icon className="mb-5 h-8 w-8 text-ink-faint" strokeWidth={1.5} />}
-        <h3 className="text-lg font-semibold">{title}</h3>
-        {children && <p className="mt-2 max-w-sm text-sm text-ink-muted">{children}</p>}
-        {action && <div className="mt-6">{action}</div>}
-    </motion.div>
+    <div className="flex flex-col items-center px-6 py-16 text-center">
+        {Icon && <Icon className="mb-4 h-9 w-9 text-line-strong" strokeWidth={1.75} />}
+        <h3 className="text-xl">{title}</h3>
+        {children && <p className="mt-1.5 max-w-sm text-ink-muted">{children}</p>}
+        {action && <div className="mt-5">{action}</div>}
+    </div>
 );
 
 export const Spinner = ({ label = 'Loading', className = '' }) => (
-    <div className={cx('flex items-center justify-center gap-3 py-16 text-sm text-ink-muted', className)} role="status">
-        <Loader2 className="h-4 w-4 animate-spin" />
+    <div className={cx('flex items-center justify-center gap-3 py-16 text-ink-muted', className)} role="status">
+        <Loader2 className="h-5 w-5 animate-spin text-beacon" />
         {label}
     </div>
 );
@@ -212,17 +223,13 @@ export const Spinner = ({ label = 'Loading', className = '' }) => (
 /* ---------- Forms ---------- */
 
 export const Field = ({ label, hint, error, children, className = '', htmlFor }) => (
-    <div className={cx('space-y-2', className)}>
-        {label && (
-            <label htmlFor={htmlFor} className="block text-[13px] font-medium text-ink-soft">
-                {label}
-            </label>
-        )}
+    <div className={cx('space-y-1.5', className)}>
+        {label && <label htmlFor={htmlFor} className="block font-semibold text-ink">{label}</label>}
         {children}
         {error ? (
-            <p className="text-[13px] text-sev-critical">{error}</p>
+            <p className="text-[15px] font-medium text-siren" role="alert">{error}</p>
         ) : hint ? (
-            <p className="text-[13px] text-ink-muted">{hint}</p>
+            <p className="text-[15px] text-ink-muted">{hint}</p>
         ) : null}
     </div>
 );
@@ -238,36 +245,36 @@ export const Textarea = React.forwardRef(({ className = '', ...props }, ref) => 
 Textarea.displayName = 'Textarea';
 
 export const Select = ({ className = '', children, ...props }) => (
-    <select className={cx('field cursor-pointer appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%2712%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236E6D76%27 stroke-width=%272%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E")] bg-[length:12px] bg-[right_12px_center] bg-no-repeat pr-9', className)} {...props}>
+    <select className={cx('field select', className)} {...props}>
         {children}
     </select>
 );
 
-/* ---------- Navigation-ish ---------- */
+/* ---------- Choices ---------- */
 
-// Underline tabs with an animated indicator
 export const Tabs = ({ tabs, value, onChange, className = '' }) => {
     const id = useId();
     return (
-        <div className={cx('flex gap-6 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)} role="tablist">
+        <div className={cx('flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)} role="tablist">
             {tabs.map(tab => {
                 const active = tab.value === value;
                 return (
                     <button
                         key={tab.value}
+                        type="button"
                         role="tab"
                         aria-selected={active}
                         onClick={() => onChange(tab.value)}
-                        className={cx('relative shrink-0 pb-3 text-sm font-medium transition-colors', active ? 'text-ink' : 'text-ink-muted hover:text-ink')}
+                        className={cx('relative shrink-0 px-3 py-3 font-semibold transition-colors focus-visible:-outline-offset-2', active ? 'text-ink' : 'text-ink-muted hover:text-ink')}
                     >
                         <span className="flex items-center gap-2">
                             {tab.label}
                             {tab.count !== undefined && (
-                                <span className={cx('font-mono text-[11px] tabular-nums', active ? 'text-ink' : 'text-ink-faint')}>{tab.count}</span>
+                                <span className={cx('min-w-6 rounded px-1.5 text-center text-sm', active ? 'bg-beacon text-white' : 'bg-mist-deep text-ink-muted')}>{tab.count}</span>
                             )}
                         </span>
                         {active && (
-                            <motion.span layoutId={`tab-${id}`} className="absolute inset-x-0 bottom-0 h-0.5 bg-ink" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />
+                            <motion.span layoutId={`tab-${id}`} className="absolute inset-x-0 bottom-0 h-[3px] bg-beacon" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />
                         )}
                     </button>
                 );
@@ -276,11 +283,11 @@ export const Tabs = ({ tabs, value, onChange, className = '' }) => {
     );
 };
 
-// Pill segmented control (choices like severity)
-export const Segmented = ({ options, value, onChange, className = '', colorFor }) => {
+// Segmented control (choices like severity)
+export const Segmented = ({ options, value, onChange, className = '', colorFor, label }) => {
     const id = useId();
     return (
-        <div className={cx('inline-flex flex-wrap gap-1 rounded-full bg-paper-deep p-1', className)} role="radiogroup">
+        <div className={cx('inline-flex max-w-full rounded-lg bg-mist-deep p-1', className)} role="radiogroup" aria-label={label}>
             {options.map(opt => {
                 const active = opt.value === value;
                 return (
@@ -290,13 +297,13 @@ export const Segmented = ({ options, value, onChange, className = '', colorFor }
                         role="radio"
                         aria-checked={active}
                         onClick={() => onChange(opt.value)}
-                        className={cx('relative rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors', active ? 'text-white' : 'text-ink-muted hover:text-ink')}
+                        className={cx('relative flex-1 rounded-md px-3.5 py-1.5 font-semibold transition-colors sm:px-4', active ? 'text-white' : 'text-ink-muted hover:text-ink')}
                     >
                         {active && (
                             <motion.span
                                 layoutId={`seg-${id}`}
-                                className="absolute inset-0 rounded-full"
-                                style={{ background: colorFor?.(opt.value) || '#16161A' }}
+                                className="absolute inset-0 rounded-md"
+                                style={{ background: colorFor?.(opt.value) || '#1F5AF6' }}
                                 transition={{ type: 'spring', stiffness: 500, damping: 38 }}
                             />
                         )}

@@ -1,11 +1,11 @@
 // Achievements shown on the profile page
 export const BADGES = [
-    { id: 'rookie', name: 'Rookie Reporter', description: 'Submitted your first incident', icon: '🆕', stat: 'incidentsReported', threshold: 1 },
-    { id: 'contributor', name: 'Active Contributor', description: 'Submitted 5 incidents', icon: '📝', stat: 'incidentsReported', threshold: 5 },
-    { id: 'hero', name: 'Community Hero', description: 'Submitted 20 incidents', icon: '🦸', stat: 'incidentsReported', threshold: 20 },
-    { id: 'legend', name: 'Legend', description: 'Submitted 50 incidents', icon: '⭐', stat: 'incidentsReported', threshold: 50 },
-    { id: 'verifier', name: 'Truth Seeker', description: 'Verified 10 incidents', icon: '✅', stat: 'incidentsVerified', threshold: 10 },
-    { id: 'trusted', name: 'Trusted Source', description: 'Reputation of 50 or more', icon: '🛡️', stat: 'reputation', threshold: 50 }
+    { id: 'rookie', name: 'Rookie Reporter', description: 'Submitted your first incident', stat: 'incidentsReported', threshold: 1 },
+    { id: 'contributor', name: 'Active Contributor', description: 'Submitted 5 incidents', stat: 'incidentsReported', threshold: 5 },
+    { id: 'hero', name: 'Community Hero', description: 'Submitted 20 incidents', stat: 'incidentsReported', threshold: 20 },
+    { id: 'legend', name: 'Legend', description: 'Submitted 50 incidents', stat: 'incidentsReported', threshold: 50 },
+    { id: 'verifier', name: 'Truth Seeker', description: 'Verified 10 incidents', stat: 'incidentsVerified', threshold: 10 },
+    { id: 'trusted', name: 'Trusted Source', description: 'Reputation of 50 or more', stat: 'reputation', threshold: 50 }
 ];
 
 // Highest first

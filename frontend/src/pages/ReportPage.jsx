@@ -2,22 +2,20 @@ import { useNavigate } from 'react-router-dom';
 import IncidentReportForm from '../components/incident/IncidentReportForm';
 import { Container, PageHeader } from '../components/ui';
 import { PageTransition } from '../components/ui/motion';
+import { useGoBack } from '../utils/navigation';
 
 const ReportPage = () => {
     const navigate = useNavigate();
+    const goBack = useGoBack('/dashboard');
 
     return (
         <PageTransition>
-            <Container className="max-w-5xl">
-                <PageHeader
-                    eyebrow="New report"
-                    title="Report an"
-                    accent="incident."
-                    description="Tell us what happened and where. Your report appears on the live feed and map immediately, and responders are notified."
-                />
+            <Container>
+                <PageHeader title="Report an incident" description="Your report appears on the dashboard and map straight away, and responders are notified." />
                 <IncidentReportForm
-                    onClose={() => navigate(-1)}
-                    onSubmitted={(incident) => navigate(`/incident/${incident._id}`)}
+                    onCancel={goBack}
+                    // Replaces this entry, so Back does not reopen an empty form
+                    onSubmitted={(incident) => navigate(`/incident/${incident._id}`, { replace: true })}
                 />
             </Container>
         </PageTransition>

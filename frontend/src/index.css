@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -18,63 +18,78 @@
   }
 
   body {
-    @apply bg-paper text-ink font-sans antialiased;
+    @apply bg-mist font-sans text-base text-ink antialiased;
     min-height: 100vh;
   }
 
   ::selection {
-    background: #E5402A;
-    color: #fff;
+    background: #FFD61F;
+    color: #0B1B36;
   }
 
   :focus-visible {
-    outline: 2px solid #16161A;
+    outline: 3px solid #1F5AF6;
     outline-offset: 2px;
     border-radius: 6px;
   }
 
   h1, h2, h3, h4 {
-    @apply font-display text-ink;
-    letter-spacing: -0.025em;
+    @apply font-display font-bold text-ink;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
   }
 }
 
 @layer components {
-  /* Text inputs share one quiet style: underline-free, soft fill, ink focus ring */
   .field {
-    @apply w-full rounded-lg bg-paper-deep/70 px-3.5 py-2.5 text-[15px] text-ink placeholder:text-ink-faint
-           ring-1 ring-inset ring-line transition duration-200 ease-out
-           hover:ring-line-strong focus:bg-white focus:outline-none focus:ring-2 focus:ring-ink;
+    @apply w-full rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-faint
+           transition duration-150 ease-out hover:border-ink-faint
+           focus:border-beacon focus:outline-none focus:ring-4 focus:ring-beacon/15
+           disabled:bg-mist disabled:text-ink-muted;
+  }
+  .field[aria-invalid='true'] {
+    @apply border-siren focus:ring-siren/15;
   }
 
-  .link-underline {
-    @apply relative;
-  }
-  .link-underline::after {
-    content: '';
-    @apply absolute -bottom-0.5 left-0 h-px w-full origin-right scale-x-0 bg-current transition-transform duration-300 ease-out;
-  }
-  .link-underline:hover::after {
-    @apply origin-left scale-x-100;
+  .field.select {
+    @apply cursor-pointer appearance-none pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234B5C78' stroke-width='3'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+    background-size: 14px;
   }
 
-  .eyebrow {
-    @apply font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-muted;
+  /* White working surface. One per region, never one per list item. */
+  .panel {
+    @apply rounded-xl border border-line bg-white;
+  }
+
+  .link {
+    @apply font-semibold text-beacon underline decoration-beacon/30 underline-offset-4 transition-colors hover:text-beacon-deep hover:decoration-current;
+  }
+
+  /* Battenburg markings, as on the side of a response vehicle */
+  .battenburg {
+    --sq: 14px;
+    height: calc(var(--sq) * 2);
+    background: conic-gradient(#FFD61F 25%, #1F5AF6 0 50%, #FFD61F 0 75%, #1F5AF6 0) 0 0 / calc(var(--sq) * 4) calc(var(--sq) * 2);
   }
 }
 
-/* Subtle scrollbar */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #D3CFC6; border-radius: 999px; border: 3px solid #FAF9F6; }
-::-webkit-scrollbar-thumb:hover { background: #9C9BA3; }
+::-webkit-scrollbar-thumb { background: #AEBDD3; border-radius: 999px; border: 2px solid #EFF3F9; }
+::-webkit-scrollbar-thumb:hover { background: #62718B; }
 
-/* Leaflet: blend controls and popups into the paper theme */
-.leaflet-container { font-family: Inter, system-ui, sans-serif; background: #F3F1EC; }
-.leaflet-bar a { color: #16161A !important; border-color: #E6E3DC !important; }
-.leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: 0 12px 32px -12px rgba(22, 22, 26, 0.35); }
+/* Leaflet: cool the map tiles down so incident markers stand out */
+.leaflet-container { font-family: Barlow, system-ui, sans-serif; background: #E1E9F4; }
+.leaflet-tile-pane { filter: saturate(0.45) brightness(1.03) contrast(0.94); }
+.leaflet-bar { border: 1px solid #AEBDD3 !important; border-radius: 8px !important; overflow: hidden; }
+.leaflet-bar a { color: #0B1B36 !important; border-color: #D3DDEB !important; }
+.leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: 0 18px 48px -18px rgba(11, 27, 54, 0.45); }
+.leaflet-popup-content { margin: 16px; font-size: 14px; line-height: 1.45; }
 .leaflet-popup-tip { box-shadow: none; }
-.leaflet-control-attribution { font-size: 10px; background: rgba(250, 249, 246, 0.85) !important; }
+.leaflet-control-attribution { font-size: 10px; background: rgba(255, 255, 255, 0.85) !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -124,7 +124,7 @@ const MediaUpload = ({ value = [], onChange, maxFiles = 5, onUploadingChange }) 
         <div className="space-y-4">
             {!full && (
                 <div
-                    className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center transition-colors duration-200 ${dragActive ? 'border-ink bg-paper-deep' : 'border-line-strong hover:border-ink-muted hover:bg-paper-deep/50'}`}
+                    className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors duration-200 ${dragActive ? 'border-beacon bg-beacon-soft' : 'border-line-strong hover:border-beacon hover:bg-mist'}`}
                     onDragEnter={onDrag}
                     onDragLeave={onDrag}
                     onDragOver={onDrag}
@@ -142,11 +142,11 @@ const MediaUpload = ({ value = [], onChange, maxFiles = 5, onUploadingChange }) 
                         accept="image/*,video/*"
                         onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }}
                     />
-                    <motion.span animate={{ y: dragActive ? -4 : 0 }} className="mb-3 text-ink-muted">
-                        <Upload className="h-5 w-5" />
+                    <motion.span animate={{ y: dragActive ? -4 : 0 }} className="mb-2 text-beacon">
+                        <Upload className="h-6 w-6" />
                     </motion.span>
-                    <p className="text-sm font-medium">{dragActive ? 'Drop to attach' : 'Drop photos or videos, or click to browse'}</p>
-                    <p className="mt-1 text-[13px] text-ink-muted">Up to {maxFiles} files · 10 MB each · location data is removed</p>
+                    <p className="font-semibold">{dragActive ? 'Drop to attach' : 'Drop files here, or browse'}</p>
+                    <p className="mt-0.5 text-[15px] text-ink-muted">Up to {maxFiles} files of 10 MB each. Hidden location data is removed.</p>
                 </div>
             )}
 
@@ -161,27 +161,27 @@ const MediaUpload = ({ value = [], onChange, maxFiles = 5, onUploadingChange }) 
                                 animate={{ opacity: 1, scale: 1 }}
                                 exit={{ opacity: 0, scale: 0.9 }}
                                 transition={{ duration: 0.3, ease: EASE }}
-                                className="group relative"
+                                className="relative"
                             >
-                                <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-deep">
+                                <div className="relative aspect-square overflow-hidden rounded-lg bg-mist-deep">
                                     {item.type.startsWith('image/') ? (
                                         <img src={item.preview} alt={item.name} className="h-full w-full object-cover" />
                                     ) : (
                                         <video src={item.preview} className="h-full w-full object-cover" muted />
                                     )}
                                     {item.status === 'uploading' && (
-                                        <div className="absolute inset-0 flex items-center justify-center bg-paper/70 backdrop-blur-[1px]">
+                                        <div className="absolute inset-0 flex items-center justify-center bg-white/70">
                                             <Loader className="h-5 w-5 animate-spin text-ink" />
                                         </div>
                                     )}
                                 </div>
-                                <p className="mt-1.5 truncate text-[12px] text-ink-muted">{formatFileSize(item.size)}</p>
+                                <p className="mt-1.5 truncate text-sm text-ink-muted">{formatFileSize(item.size)}</p>
                                 {item.status !== 'uploading' && (
                                     <button
                                         type="button"
                                         onClick={() => removeItem(item.id)}
                                         aria-label={`Remove ${item.name}`}
-                                        className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/80 text-paper opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100"
+                                        className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-ink/80 text-white hover:bg-siren"
                                     >
                                         <X className="h-3.5 w-3.5" />
                                     </button>

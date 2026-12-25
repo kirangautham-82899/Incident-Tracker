@@ -5,6 +5,7 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import DashboardPage from './pages/DashboardPage';
+import NotFoundPage from './pages/NotFoundPage';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import { Spinner } from './components/ui';
@@ -22,7 +23,7 @@ const ContactPage = lazy(() => import('./pages/ContactPage'));
 import useAuthStore from './stores/authStore';
 import useIncidentStore from './stores/incidentStore';
 import socketService from './utils/socket';
-import { STATUS_LABELS } from './utils/constants';
+import { STATUS_LABELS, isStaff } from './utils/constants';
 import { sameId } from './utils/helpers';
 
 // Requires a logged-in user; optionally restricted to roles
@@ -31,10 +32,20 @@ const ProtectedRoute = ({ children, roles }) => {
   const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
   if (roles && !roles.includes(user?.role)) {
     return <Navigate to="/dashboard" replace />;
+  }
+  return children;
+};
+
+// Login and sign-up: once logged in, continue to the page that was asked for
+const GuestRoute = ({ children }) => {
+  const { isAuthenticated, user } = useAuthStore();
+  const { state } = useLocation();
+  if (isAuthenticated) {
+    return <Navigate to={state?.from || (isStaff(user) ? '/admin' : '/dashboard')} replace />;
   }
   return children;
 };
@@ -106,15 +117,15 @@ const useRealtime = () => {
 
 // Shared chrome (navbar, footer). Keying the outlet by path replays each page's enter animation.
 const AppLayout = ({ bare = false }) => {
-  const location = useLocation();
+  const { pathname } = useLocation();
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-        <div key={location.pathname} className="flex-1">
-          <Suspense fallback={<Spinner className="min-h-[60vh]" />}>
-            <Outlet />
-          </Suspense>
-        </div>
+      <div key={pathname} className="flex-1">
+        <Suspense fallback={<Spinner className="min-h-[60vh]" />}>
+          <Outlet />
+        </Suspense>
+      </div>
       {!bare && <Footer />}
     </div>
   );
@@ -137,27 +148,28 @@ function App() {
       <Toaster
         position="bottom-center"
         gutter={10}
+        containerStyle={{ zIndex: 4000 }}
         toastOptions={{
           duration: 4000,
           style: {
-            background: '#16161A',
-            color: '#FAF9F6',
-            borderRadius: '999px',
-            padding: '10px 18px',
-            fontSize: '14px',
-            boxShadow: '0 20px 40px -20px rgba(22,22,26,0.5)'
+            background: '#0B1B36',
+            color: '#fff',
+            borderRadius: '10px',
+            padding: '12px 16px',
+            fontSize: '16px',
+            fontWeight: 500,
+            maxWidth: '460px',
+            boxShadow: '0 18px 48px -18px rgba(11,27,54,0.6)'
           },
-          success: { iconTheme: { primary: '#2F9E6E', secondary: '#FAF9F6' } },
-          error: { iconTheme: { primary: '#E5402A', secondary: '#FAF9F6' } }
+          success: { iconTheme: { primary: '#1DB584', secondary: '#fff' } },
+          error: { iconTheme: { primary: '#F0394A', secondary: '#fff' }, duration: 6000 }
         }}
       />
 
       <Routes>
-        {/* Auth pages: full-bleed, no footer */}
-        <Route element={<AppLayout bare />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
-        </Route>
+        {/* Full screen, with their own header */}
+        <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
+        <Route path="/signup" element={<GuestRoute><SignupPage /></GuestRoute>} />
 
         {/* Full-height tools: no footer */}
         <Route element={<AppLayout bare />}>
@@ -182,9 +194,9 @@ function App() {
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>
   );
