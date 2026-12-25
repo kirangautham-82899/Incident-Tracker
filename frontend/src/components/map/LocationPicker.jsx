@@ -3,19 +3,20 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 const pinIcon = L.divIcon({
-    html: '<div style="width:22px;height:22px;background:#E5402A;border:3px solid #FAF9F6;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.4)"></div>',
+    html: '<div style="width:26px;height:26px;background:#D3212F;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.4)"></div>',
     className: '',
-    iconSize: [22, 22],
-    iconAnchor: [11, 22]
+    iconSize: [26, 26],
+    iconAnchor: [13, 31]
 });
 
 const DEFAULT_CENTER = [20.5937, 78.9629]; // India
 
 /**
  * Small map where the reporter clicks (or drags the pin) to set the location.
+ * With `readOnly` it only shows the pin.
  * value: [lng, lat] | []   onChange([lng, lat])
  */
-const LocationPicker = ({ value, onChange, height = 260 }) => {
+const LocationPicker = ({ value, onChange, height, readOnly = false, className = '' }) => {
     const containerRef = useRef(null);
     const mapRef = useRef(null);
     const markerRef = useRef(null);
@@ -33,17 +34,19 @@ const LocationPicker = ({ value, onChange, height = 260 }) => {
             maxZoom: 19
         }).addTo(map);
 
-        map.on('click', (e) => {
+        if (!readOnly) map.on('click', (e) => {
             onChangeRef.current([Number(e.latlng.lng.toFixed(6)), Number(e.latlng.lat.toFixed(6))]);
         });
 
         mapRef.current = map;
         return () => {
+            // Leaflet ends a running zoom on a timer, which fails once the map is gone
+            map._animatingZoom = false;
             map.remove();
             mapRef.current = null;
             markerRef.current = null;
         };
-    }, []);
+    }, [readOnly]);
 
     // Sync marker with value
     useEffect(() => {
@@ -58,7 +61,7 @@ const LocationPicker = ({ value, onChange, height = 260 }) => {
         }
         const latLng = [value[1], value[0]];
         if (!markerRef.current) {
-            markerRef.current = L.marker(latLng, { icon: pinIcon, draggable: true }).addTo(map);
+            markerRef.current = L.marker(latLng, { icon: pinIcon, draggable: !readOnly }).addTo(map);
             markerRef.current.on('dragend', (e) => {
                 const { lat, lng } = e.target.getLatLng();
                 onChangeRef.current([Number(lng.toFixed(6)), Number(lat.toFixed(6))]);
@@ -68,14 +71,15 @@ const LocationPicker = ({ value, onChange, height = 260 }) => {
             markerRef.current.setLatLng(latLng);
             if (!map.getBounds().contains(latLng)) map.setView(latLng, map.getZoom());
         }
-    }, [value]);
+    }, [value, readOnly]);
 
     return (
         <div
             ref={containerRef}
             style={{ height }}
-            className="z-0 w-full overflow-hidden rounded-2xl ring-1 ring-line"
-            aria-label="Click the map to set the incident location"
+            className={`relative z-0 w-full overflow-hidden rounded-lg border border-line ${className}`}
+            role="application"
+            aria-label={readOnly ? 'Incident location' : 'Click the map to set the incident location'}
         />
     );
 };

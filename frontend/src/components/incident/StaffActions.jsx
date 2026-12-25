@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Play, XCircle, RotateCcw, Trash2, ArrowUp, Shield } from 'lucide-react';
+import { CheckCircle2, Play, XCircle, RotateCcw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useAuthStore from '../../stores/authStore';
 import useIncidentStore from '../../stores/incidentStore';
 import { SEVERITY_OPTIONS, SEVERITY_COLORS, OPEN_STATUSES } from '../../utils/constants';
 import { formatRelativeTime } from '../../utils/helpers';
 import { loadResponders } from '../../utils/responders';
-import { Button, Field, Segmented, Select } from '../ui';
+import { Button, Field, Input, Segmented, Select } from '../ui';
+import { ConfirmDialog } from '../ui/Dialog';
 
 /**
  * Responder/admin controls for one incident: status workflow, severity,
@@ -18,6 +19,7 @@ const StaffActions = ({ incident, onDeleted }) => {
     const [responders, setResponders] = useState([]);
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
+    const [asking, setAsking] = useState(null); // 'delete' | 'false'
 
     useEffect(() => {
         loadResponders().then(setResponders).catch(() => setResponders([]));
@@ -44,53 +46,40 @@ const StaffActions = ({ incident, onDeleted }) => {
     };
 
     const handleDelete = async () => {
-        if (!window.confirm('Delete this incident and all its comments? This cannot be undone.')) return;
         const result = await run(() => deleteIncident(incident._id), 'Incident deleted');
         if (result.success && onDeleted) onDeleted();
     };
 
     return (
-        <section className="rounded-2xl bg-paper-deep/80 px-5 py-7 sm:px-6">
-            <h3 className="mb-6 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-ink-soft">
-                <Shield className="h-3.5 w-3.5" /> Responder controls
-            </h3>
+        <section className="rounded-xl border border-line bg-mist p-5 sm:p-6">
+            <h3 className="mb-4 text-xl">Responder controls</h3>
 
             <div className="flex flex-wrap gap-2">
-                {incident.status === 'reported' && (
-                    <Button size="sm" variant="outline" loading={busy} onClick={() => setStatus('verified', 'Marked as verified')}>
-                        <CheckCircle2 className="h-4 w-4" /> Verify
-                    </Button>
-                )}
                 {['reported', 'verified'].includes(incident.status) && (
-                    <Button size="sm" variant="primary" disabled={busy} onClick={() => setStatus('in-progress', 'Response started')}>
-                        <Play className="h-4 w-4" /> Start response
-                    </Button>
+                    <Button size="sm" disabled={busy} onClick={() => setStatus('in-progress', 'Response started')}><Play className="h-4 w-4" /> Start response</Button>
+                )}
+                {incident.status === 'reported' && (
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => setStatus('verified', 'Marked as verified')}><CheckCircle2 className="h-4 w-4" /> Verify</Button>
                 )}
                 {isOpen && (
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => setStatus('resolved', 'Incident resolved')} className="text-sev-low">
-                        <CheckCircle2 className="h-4 w-4" /> Resolve
-                    </Button>
-                )}
-                {isOpen && (
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => setStatus('false', 'Marked as false report')}>
-                        <XCircle className="h-4 w-4" /> False report
-                    </Button>
+                    <>
+                        <Button size="sm" variant={incident.status === 'in-progress' ? 'primary' : 'outline'} disabled={busy} onClick={() => setStatus('resolved', 'Incident resolved')}><CheckCircle2 className="h-4 w-4" /> Resolve</Button>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsking('false')}><XCircle className="h-4 w-4" /> False report</Button>
+                    </>
                 )}
                 {!isOpen && (
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => setStatus('verified', 'Incident re-opened')}>
-                        <RotateCcw className="h-4 w-4" /> Re-open
-                    </Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => setStatus('verified', 'Incident reopened')}><RotateCcw className="h-4 w-4" /> Reopen</Button>
                 )}
                 {user?.role === 'admin' && (
-                    <Button size="sm" variant="danger" disabled={busy} onClick={handleDelete} className="ml-auto">
-                        <Trash2 className="h-4 w-4" /> Delete
-                    </Button>
+                    <Button size="sm" variant="danger-outline" disabled={busy} onClick={() => setAsking('delete')} className="ml-auto"><Trash2 className="h-4 w-4" /> Delete</Button>
                 )}
             </div>
 
-            <div className="mt-8 space-y-6">
+            <div className="mt-6 space-y-5">
                 <Field label="Severity">
                     <Segmented
+                        label="Severity"
+                        className="w-full bg-white sm:w-auto"
                         options={SEVERITY_OPTIONS}
                         value={incident.severity}
                         colorFor={(v) => SEVERITY_COLORS[v]}
@@ -106,39 +95,49 @@ const StaffActions = ({ incident, onDeleted }) => {
                     >
                         <option value="">Unassigned</option>
                         {responders.map(r => (
-                            <option key={r._id} value={r._id}>{r.name} · {r.role} · {r.activeAssignments} active</option>
+                            <option key={r._id} value={r._id}>{r.name} ({r.role}, {r.activeAssignments} active)</option>
                         ))}
                     </Select>
                 </Field>
 
-                <div>
-                    <div className="mb-3 text-[13px] font-medium text-ink-soft">Internal notes <span className="text-ink-faint">· staff only</span></div>
+                <form onSubmit={handleNote}>
+                    <Field label="Internal notes" htmlFor="staff-note" hint="Only responders and admins see these.">
+                        <div className="flex gap-2">
+                            <Input id="staff-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Unit 4 dispatched, 10 minutes away" />
+                            <Button type="submit" disabled={busy || !note.trim()}>Add note</Button>
+                        </div>
+                    </Field>
                     {incident.adminNotes?.length > 0 && (
-                        <ul className="mb-3 space-y-3 border-l border-line-strong pl-4">
+                        <ul className="mt-4 space-y-3">
                             {incident.adminNotes.slice().reverse().map((n) => (
-                                <li key={n._id} className="text-sm">
-                                    <p className="text-ink">{n.note}</p>
-                                    <p className="mt-0.5 text-[12px] text-ink-faint">{n.adminName || 'Staff'} · {formatRelativeTime(n.timestamp)}</p>
+                                <li key={n._id} className="rounded-lg bg-white px-4 py-3">
+                                    <p className="break-words">{n.note}</p>
+                                    <p className="mt-0.5 text-[15px] text-ink-muted">{n.adminName || 'Staff'}, {formatRelativeTime(n.timestamp).toLowerCase()}</p>
                                 </li>
                             ))}
                         </ul>
                     )}
-                    <form onSubmit={handleNote} className="relative">
-                        <input
-                            value={note}
-                            maxLength={500}
-                            onChange={(e) => setNote(e.target.value)}
-                            placeholder="e.g. Unit 4 dispatched, ETA 10 min"
-                            aria-label="Internal note"
-                            className="field rounded-full bg-white py-3 pl-5 pr-14"
-                        />
-                        <button type="submit" disabled={busy || !note.trim()} aria-label="Add note"
-                            className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-ink text-paper transition-all hover:scale-105 disabled:opacity-20">
-                            <ArrowUp className="h-4 w-4" />
-                        </button>
-                    </form>
-                </div>
+                </form>
             </div>
+
+            <ConfirmDialog
+                open={asking === 'delete'}
+                onClose={() => setAsking(null)}
+                onConfirm={handleDelete}
+                icon={Trash2}
+                title="Delete this incident?"
+                description={`"${incident.title}" and all its comments will be removed for everyone. This cannot be undone.`}
+                confirmLabel="Delete incident"
+            />
+            <ConfirmDialog
+                open={asking === 'false'}
+                onClose={() => setAsking(null)}
+                onConfirm={() => setStatus('false', 'Marked as a false report')}
+                icon={XCircle}
+                title="Mark as a false report?"
+                description="The incident closes and the reporter loses 5 reputation points. You can reopen it later."
+                confirmLabel="Mark as false"
+            />
         </section>
     );
 };

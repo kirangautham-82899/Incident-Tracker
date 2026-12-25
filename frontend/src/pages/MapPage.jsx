@@ -1,129 +1,108 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Flame, SlidersHorizontal, X } from 'lucide-react';
+import { Check, SlidersHorizontal, X } from 'lucide-react';
 import IncidentMap from '../components/map/IncidentMap';
+import IncidentDetailModal from '../components/incident/IncidentDetailModal';
 import useIncidentStore from '../stores/incidentStore';
 import { INCIDENT_TYPE_OPTIONS, OPEN_STATUSES } from '../utils/constants';
-import { cx } from '../components/ui';
-import { AnimatedNumber, EASE } from '../components/ui/motion';
+import { useIncidentSheet } from '../utils/navigation';
+import { BackButton, Button, IconButton, TypeIcon, cx } from '../components/ui';
+import { EASE, PageTransition } from '../components/ui/motion';
 
 const Toggle = ({ checked, onChange, children }) => (
-    <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className="flex w-full items-center justify-between py-2 text-sm text-ink-soft"
-    >
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex w-full items-center justify-between rounded-lg py-2 font-medium">
         {children}
-        <span className={cx('relative h-5 w-9 rounded-full transition-colors', checked ? 'bg-ink' : 'bg-line-strong')}>
-            <motion.span
-                className="absolute top-0.5 h-4 w-4 rounded-full bg-paper shadow"
-                animate={{ left: checked ? 18 : 2 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-            />
+        <span className={cx('flex h-6 w-11 items-center rounded-full p-0.5 transition-colors', checked ? 'justify-end bg-beacon' : 'justify-start bg-line-strong')}>
+            <motion.span layout className="h-5 w-5 rounded-full bg-white" transition={{ type: 'spring', stiffness: 500, damping: 34 }} />
         </span>
     </button>
 );
 
+// Keep pins out from under the filters: a side panel on wide screens, a button on phones
+const PANEL_PADDING = [380, 40];
+const BUTTON_PADDING = [40, 100];
+
 const MapPage = () => {
     const { incidents, fetchIncidents } = useIncidentStore();
+    const sheet = useIncidentSheet();
     const [showClosed, setShowClosed] = useState(false);
     const [heat, setHeat] = useState(false);
     const [types, setTypes] = useState([]); // empty = all
-    const [panelOpen, setPanelOpen] = useState(true);
+    // On a phone the filters start closed, so the map is visible first
+    const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 640);
 
     useEffect(() => {
         // The map always shows everything, independent of the feed filters
         fetchIncidents({ type: '', status: '', severity: '', search: '', limit: 200 });
     }, [fetchIncidents]);
 
-    const visible = useMemo(() => incidents.filter(i =>
-        (showClosed || OPEN_STATUSES.includes(i.status)) && (types.length === 0 || types.includes(i.type))
-    ), [incidents, showClosed, types]);
-
-    const open = incidents.filter(i => OPEN_STATUSES.includes(i.status));
-    const urgent = open.filter(i => i.severity === 'critical' || i.severity === 'high').length;
+    const inScope = useMemo(() => incidents.filter(i => showClosed || OPEN_STATUSES.includes(i.status)), [incidents, showClosed]);
+    const visible = useMemo(() => inScope.filter(i => types.length === 0 || types.includes(i.type)), [inScope, types]);
+    const urgent = visible.filter(i => ['critical', 'high'].includes(i.severity) && OPEN_STATUSES.includes(i.status)).length;
     const toggleType = (t) => setTypes(prev => (prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]));
+    const selected = incidents.find(i => i._id === sheet.openId);
 
     return (
-        <motion.main
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
-            className="relative h-[calc(100vh-4rem)] overflow-hidden"
-        >
-            <IncidentMap incidents={visible} showHeatMap={heat} />
+        <PageTransition className="relative h-[calc(100dvh-4rem)] overflow-hidden">
+            <IncidentMap incidents={visible} showHeatMap={heat} fitPadding={window.innerWidth >= 1024 ? PANEL_PADDING : BUTTON_PADDING} onSelect={sheet.open} />
 
-            <AnimatePresence>
+            <AnimatePresence mode="wait" initial={false}>
                 {panelOpen ? (
                     <motion.aside
                         key="panel"
                         initial={{ opacity: 0, x: -16 }}
                         animate={{ opacity: 1, x: 0 }}
                         exit={{ opacity: 0, x: -16 }}
-                        transition={{ duration: 0.4, ease: EASE }}
-                        className="absolute bottom-4 left-4 right-4 z-[1000] max-h-[60vh] overflow-y-auto rounded-2xl bg-paper/90 p-5 shadow-[0_24px_60px_-24px_rgba(22,22,26,0.45)] ring-1 ring-line backdrop-blur-xl sm:bottom-auto sm:right-auto sm:top-4 sm:w-80 sm:max-h-[calc(100%-2rem)]"
+                        transition={{ duration: 0.22, ease: EASE }}
+                        aria-label="Map filters"
+                        className="absolute inset-x-3 bottom-3 z-[1000] max-h-[70%] overflow-y-auto rounded-xl bg-white p-5 shadow-float sm:inset-x-auto sm:bottom-auto sm:left-5 sm:top-5 sm:max-h-[calc(100%-2.5rem)] sm:w-80"
                     >
-                        <div className="flex items-start justify-between">
-                            <div>
-                                <p className="eyebrow">Incident map</p>
-                                <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                                    <AnimatedNumber value={open.length} /> <span className="font-serif font-normal italic text-ink-soft">open</span>
-                                </h1>
-                                <p className="mt-0.5 text-[13px] text-ink-muted">{urgent} high or critical</p>
-                            </div>
-                            <button onClick={() => setPanelOpen(false)} aria-label="Hide panel" className="rounded-full p-1.5 text-ink-muted hover:bg-paper-deep hover:text-ink">
-                                <X className="h-4 w-4" />
-                            </button>
+                        <div className="flex items-center justify-between">
+                            <BackButton />
+                            <IconButton label="Hide filters" onClick={() => setPanelOpen(false)} className="-mr-2"><X className="h-5 w-5" /></IconButton>
                         </div>
+                        <h1 className="mt-2 text-3xl leading-tight">{visible.length} {visible.length === 1 ? 'incident' : 'incidents'} on the map</h1>
+                        <p className={urgent ? 'font-medium text-siren' : 'text-ink-muted'}>{urgent} high or critical</p>
 
-                        <div className="mt-5 border-t border-line pt-4">
-                            <div className="mb-2 flex items-center justify-between">
-                                <span className="eyebrow">Types</span>
-                                {types.length > 0 && <button onClick={() => setTypes([])} className="text-[12px] font-medium text-ink-muted hover:text-ink">Show all</button>}
-                            </div>
-                            <ul className="space-y-0.5">
-                                {INCIDENT_TYPE_OPTIONS.map(t => {
-                                    const active = types.length === 0 || types.includes(t.value);
-                                    const count = open.filter(i => i.type === t.value).length;
-                                    return (
-                                        <li key={t.value}>
-                                            <button
-                                                onClick={() => toggleType(t.value)}
-                                                className={cx('flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-sm transition-opacity hover:bg-paper-deep', !active && 'opacity-40')}
-                                                aria-pressed={types.includes(t.value)}
-                                            >
-                                                <span className="h-2.5 w-2.5 rounded-full" style={{ background: t.color }} />
-                                                <span className="flex-1 text-left">{t.label}</span>
-                                                <span className="font-mono text-[12px] tabular-nums text-ink-faint">{count}</span>
-                                            </button>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
+                        <div className="mt-5 flex items-center justify-between">
+                            <h2 className="font-sans text-base font-semibold tracking-normal">Show types</h2>
+                            {types.length > 0 && <button type="button" onClick={() => setTypes([])} className="link text-[15px]">Show all</button>}
                         </div>
+                        <ul className="mt-1.5 space-y-0.5">
+                            {INCIDENT_TYPE_OPTIONS.map(t => {
+                                const active = types.length === 0 || types.includes(t.value);
+                                return (
+                                    <li key={t.value}>
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleType(t.value)}
+                                            className={cx('-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 font-medium transition-colors hover:bg-mist-deep', !active && 'text-ink-faint')}
+                                            aria-pressed={types.includes(t.value)}
+                                        >
+                                            <TypeIcon type={t.value} style={{ color: active ? t.color : '#AEBDD3' }} />
+                                            <span className="flex-1 text-left">{t.label}</span>
+                                            {types.includes(t.value) && <Check className="h-4 w-4 text-beacon" />}
+                                            <span className="min-w-5 text-right text-ink-muted">{inScope.filter(i => i.type === t.value).length}</span>
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
 
                         <div className="mt-4 border-t border-line pt-3">
-                            <Toggle checked={heat} onChange={setHeat}><span className="flex items-center gap-2"><Flame className="h-4 w-4" /> Heat map</span></Toggle>
-                            <Toggle checked={showClosed} onChange={setShowClosed}>Show resolved & false</Toggle>
+                            <Toggle checked={heat} onChange={setHeat}>Heat map</Toggle>
+                            <Toggle checked={showClosed} onChange={setShowClosed}>Include closed incidents</Toggle>
                         </div>
-                        <p className="mt-3 text-[12px] leading-relaxed text-ink-faint">Larger dots are more severe. Click a dot or cluster for details.</p>
                     </motion.aside>
                 ) : (
-                    <motion.button
-                        key="open"
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.9 }}
-                        onClick={() => setPanelOpen(true)}
-                        className="absolute left-4 top-4 z-[1000] inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-paper shadow-lg"
-                    >
-                        <SlidersHorizontal className="h-4 w-4" /> Filters · {visible.length}
-                    </motion.button>
+                    <motion.div key="open" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="absolute left-3 top-3 z-[1000] sm:left-5 sm:top-5">
+                        <Button onClick={() => setPanelOpen(true)} className="shadow-float"><SlidersHorizontal className="h-[18px] w-[18px]" /> Filters ({visible.length} shown)</Button>
+                    </motion.div>
                 )}
             </AnimatePresence>
-        </motion.main>
+
+            <IncidentDetailModal incident={selected} isOpen={Boolean(selected)} onClose={sheet.close} />
+        </PageTransition>
     );
 };
 

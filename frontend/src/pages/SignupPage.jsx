@@ -1,109 +1,86 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
-import { Check, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Check, CircleAlert } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import useAuthStore from '../stores/authStore';
 import AuthShell from '../components/layout/AuthShell';
+import PasswordInput from '../components/ui/PasswordInput';
 import { Button, Field, Input, cx } from '../components/ui';
 
 const RULES = [
-    { test: (p) => p.length >= 8, label: '8+ characters' },
+    { test: (p) => p.length >= 8, label: '8 characters' },
     { test: (p) => /[A-Za-z]/.test(p), label: 'A letter' },
     { test: (p) => /[0-9]/.test(p), label: 'A number' }
 ];
 
 const SignupPage = () => {
-    const navigate = useNavigate();
     const { register, isLoading } = useAuthStore();
-    const [form, setForm] = useState({ name: '', email: '', password: '', confirmPassword: '' });
-    const [showPassword, setShowPassword] = useState(false);
-    const [error, setError] = useState('');
+    const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
+    const [errors, setErrors] = useState({});
 
-    const passed = RULES.map(r => r.test(form.password));
-    const strong = passed.every(Boolean);
-    const matches = form.confirmPassword && form.password === form.confirmPassword;
-
+    // After sign-up GuestRoute sends the user where they were going
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setError('');
-        if (!strong) return setError('Password must be at least 8 characters and include a letter and a number.');
-        if (!matches) return setError('Passwords do not match.');
+        const next = {};
+        if (!form.name.trim()) next.name = 'Enter your name.';
+        if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = 'Enter a valid email address.';
+        if (!RULES.every(r => r.test(form.password))) next.password = 'Use at least 8 characters with a letter and a number.';
+        if (form.confirm !== form.password) next.confirm = 'The passwords do not match.';
+        setErrors(next);
+        if (Object.keys(next).length) return;
 
         const result = await register({ name: form.name.trim(), email: form.email.trim(), password: form.password });
-        if (result.success) {
-            toast.success('Welcome to Incident Tracker');
-            navigate('/dashboard');
-        } else {
-            setError(result.error || 'Registration failed');
-        }
+        if (result.success) toast.success('Your account is ready');
+        else setErrors({ form: result.error || 'Registration failed' });
     };
 
-    const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+    const field = (key) => ({
+        id: key,
+        value: form[key],
+        'aria-invalid': Boolean(errors[key]),
+        onChange: (e) => {
+            setForm({ ...form, [key]: e.target.value });
+            setErrors({ ...errors, [key]: undefined, form: undefined });
+        }
+    });
 
     return (
-        <AuthShell
-            eyebrow="Join the network"
-            title="Create your"
-            accent="account."
-            subtitle="Report incidents, confirm what you see nearby and earn reputation."
-            quote="“Every confirmation helps a responder decide where to go first.”"
-            footer={<>Already have an account? <Link to="/login" className="link-underline font-medium text-ink">Log in</Link></>}
-        >
+        <AuthShell title="Join your neighbours" subtitle="Confirm what others see and get updates on what you report.">
             <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-                <Field label="Full name" htmlFor="name">
-                    <Input id="name" autoComplete="name" placeholder="Jane Doe" value={form.name} onChange={set('name')} maxLength={50} required autoFocus />
+                {errors.form && (
+                    <p className="flex items-start gap-2.5 rounded-lg bg-siren-soft px-4 py-3 font-medium text-siren-deep" role="alert">
+                        <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" /> {errors.form}
+                    </p>
+                )}
+                <Field label="Full name" htmlFor="name" error={errors.name}>
+                    <Input {...field('name')} autoComplete="name" maxLength={50} autoFocus className="h-12" />
                 </Field>
-                <Field label="Email" htmlFor="email">
-                    <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={set('email')} required />
+                <Field label="Email" htmlFor="email" error={errors.email}>
+                    <Input {...field('email')} type="email" autoComplete="email" placeholder="you@example.com" className="h-12" />
                 </Field>
-                <Field label="Password" htmlFor="password">
-                    <div className="relative">
-                        <Input
-                            id="password"
-                            type={showPassword ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            placeholder="Create a password"
-                            value={form.password}
-                            onChange={set('password')}
-                            className="pr-11"
-                            required
-                        />
-                        <button
-                            type="button"
-                            onClick={() => setShowPassword(v => !v)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink"
-                            aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        >
-                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                    </div>
-                    <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-                        {RULES.map((rule, i) => (
-                            <li key={rule.label} className={cx('flex items-center gap-1.5 text-[13px] transition-colors', passed[i] ? 'text-sev-low' : 'text-ink-faint')}>
-                                <motion.span animate={{ scale: passed[i] ? 1 : 0.6, opacity: passed[i] ? 1 : 0.4 }}>
-                                    <Check className="h-3.5 w-3.5" />
-                                </motion.span>
-                                {rule.label}
-                            </li>
-                        ))}
+                <Field label="Password" htmlFor="password" error={errors.password}>
+                    <PasswordInput {...field('password')} autoComplete="new-password" />
+                    <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-0.5">
+                        {RULES.map(rule => {
+                            const passed = rule.test(form.password);
+                            return (
+                                <li key={rule.label} className={cx('flex items-center gap-1.5 text-[15px] transition-colors', passed ? 'font-medium text-sev-low' : 'text-ink-muted')}>
+                                    <span className={cx('flex h-4 w-4 items-center justify-center rounded-full transition-colors', passed ? 'bg-sev-low text-white' : 'bg-line')}>
+                                        {passed && <Check className="h-2.5 w-2.5" strokeWidth={4} />}
+                                    </span>
+                                    {rule.label}
+                                </li>
+                            );
+                        })}
                     </ul>
                 </Field>
-                <Field
-                    label="Confirm password"
-                    htmlFor="confirm"
-                    error={form.confirmPassword && !matches ? 'Passwords do not match' : undefined}
-                >
-                    <Input id="confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Repeat password" value={form.confirmPassword} onChange={set('confirmPassword')} required />
+                <Field label="Repeat password" htmlFor="confirm" error={errors.confirm}>
+                    <PasswordInput {...field('confirm')} autoComplete="new-password" />
                 </Field>
-
-                {error && <p className="text-sm text-sev-critical" role="alert">{error}</p>}
-
-                <Button type="submit" size="lg" loading={isLoading} className="w-full" disabled={!form.name || !form.email || !strong || !matches}>
-                    Create account {!isLoading && <ArrowRight className="h-4 w-4" />}
-                </Button>
-                <p className="text-[13px] text-ink-muted">
-                    New accounts are citizen accounts. Responder access is granted by an administrator.
+                <Button type="submit" size="lg" loading={isLoading} className="w-full">Create account</Button>
+                <p className="text-[15px] text-ink-muted">
+                    By signing up you accept the <Link to="/terms" className="link">terms</Link> and <Link to="/privacy" className="link">privacy policy</Link>.
+                    Responder access is granted by an administrator.
                 </p>
             </form>
         </AuthShell>

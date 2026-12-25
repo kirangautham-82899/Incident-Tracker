@@ -66,9 +66,7 @@ const SECTIONS = [
 
 const PrivacyPage = () => (
     <DocPage
-        eyebrow="Legal"
-        title="Privacy"
-        accent="policy."
+        title="Privacy policy"
         description="Plain-language summary of what we collect, who can see it and how it's protected."
         sections={SECTIONS}
         updated="November 2026"

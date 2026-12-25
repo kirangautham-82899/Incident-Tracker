@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowUpRight, Mail, ShieldAlert, Siren } from 'lucide-react';
-import { Button, Container, Field, Input, PageHeader, Select, Textarea } from '../components/ui';
-import { PageTransition, Reveal } from '../components/ui/motion';
+import { Link } from 'react-router-dom';
+import { ExternalLink, Mail, ShieldAlert, Siren } from 'lucide-react';
+import { Button, Container, Field, Input, PageHeader, Panel, Select, Textarea } from '../components/ui';
+import { PageTransition } from '../components/ui/motion';
 
 const CONTACT_EMAIL = 'kirangautham82899@gmail.com';
 
@@ -14,56 +15,20 @@ const ContactPage = () => {
     const handleSubmit = (e) => {
         e.preventDefault();
         const subject = `[Incident Tracker] ${form.topic}`;
-        const body = `${form.message}\n\n— ${form.name}`;
+        const body = `${form.message}\n\n${form.name}`;
         window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     };
 
     return (
         <PageTransition>
             <Container>
-                <PageHeader
-                    eyebrow="Contact"
-                    title="Get in"
-                    accent="touch."
-                    description="Questions, data requests or want to help as a responder? Send us a message."
-                />
-                <div className="grid gap-16 border-t border-line pt-12 lg:grid-cols-[1fr_1.3fr]">
-                    <Reveal className="space-y-10">
-                        <div className="flex gap-4">
-                            <Siren className="mt-1 h-5 w-5 shrink-0 text-signal" />
-                            <div>
-                                <h2 className="font-semibold">Emergency?</h2>
-                                <p className="mt-1 text-ink-muted">Don't use this form. Call 112 / 911, or use the SOS button after logging in.</p>
-                            </div>
-                        </div>
-                        <div className="flex gap-4">
-                            <Mail className="mt-1 h-5 w-5 shrink-0 text-ink-muted" />
-                            <div>
-                                <h2 className="font-semibold">Email</h2>
-                                <a href={`mailto:${CONTACT_EMAIL}`} className="link-underline mt-1 inline-block text-ink-soft">{CONTACT_EMAIL}</a>
-                            </div>
-                        </div>
-                        <div className="flex gap-4">
-                            <ShieldAlert className="mt-1 h-5 w-5 shrink-0 text-ink-muted" />
-                            <div>
-                                <h2 className="font-semibold">Security issues</h2>
-                                <a
-                                    href="https://github.com/kirangautham-82899/Incident-Tracker/security/advisories/new"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="link-underline mt-1 inline-flex items-center gap-1 text-ink-soft"
-                                >
-                                    Report privately on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
-                                </a>
-                            </div>
-                        </div>
-                    </Reveal>
-
-                    <Reveal delay={0.1}>
+                <PageHeader title="Contact us" description="Ask a question, request your data, or apply to become a responder." fallback="/" />
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
+                    <Panel title="Write to us" description="This opens your email app with the message ready to send.">
                         <form onSubmit={handleSubmit} className="space-y-5">
                             <div className="grid gap-5 sm:grid-cols-2">
                                 <Field label="Your name" htmlFor="c-name">
-                                    <Input id="c-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={80} />
+                                    <Input id="c-name" autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={80} />
                                 </Field>
                                 <Field label="Topic" htmlFor="c-topic">
                                     <Select id="c-topic" value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })}>
@@ -71,14 +36,40 @@ const ContactPage = () => {
                                     </Select>
                                 </Field>
                             </div>
-                            <Field label="Message" htmlFor="c-msg" hint="This opens your email app with the message ready to send.">
-                                <Textarea id="c-msg" rows={6} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} required maxLength={2000} />
+                            <Field label="Message" htmlFor="c-msg">
+                                <Textarea id="c-msg" rows={9} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} required maxLength={2000} />
                             </Field>
-                            <Button type="submit" size="lg" disabled={!form.name.trim() || !form.message.trim()}>
-                                Write email <ArrowUpRight className="h-4 w-4" />
-                            </Button>
+                            <Button type="submit" size="lg">Open in email app</Button>
                         </form>
-                    </Reveal>
+                    </Panel>
+
+                    <div className="space-y-6">
+                        <section className="flex gap-4 rounded-xl bg-siren p-5 text-white sm:p-6">
+                            <Siren className="mt-0.5 h-6 w-6 shrink-0" />
+                            <div>
+                                <h2 className="text-xl text-white">Is this an emergency?</h2>
+                                <p className="mt-1 text-white/90">Call 112 or 911 now. Then <Link to="/report" className="font-semibold underline underline-offset-4">report it here</Link>.</p>
+                            </div>
+                        </section>
+                        <Panel>
+                            <div className="flex gap-4">
+                                <Mail className="mt-0.5 h-6 w-6 shrink-0 text-beacon" />
+                                <div className="min-w-0">
+                                    <h2 className="text-xl">Email</h2>
+                                    <a href={`mailto:${CONTACT_EMAIL}`} className="link mt-1 inline-block break-all">{CONTACT_EMAIL}</a>
+                                </div>
+                            </div>
+                            <div className="mt-6 flex gap-4 border-t border-line pt-6">
+                                <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-beacon" />
+                                <div>
+                                    <h2 className="text-xl">Security problems</h2>
+                                    <a href="https://github.com/kirangautham-82899/Incident-Tracker/security/advisories/new" target="_blank" rel="noopener noreferrer" className="link mt-1 inline-flex items-center gap-1.5">
+                                        Report privately on GitHub <ExternalLink className="h-3.5 w-3.5" />
+                                    </a>
+                                </div>
+                            </div>
+                        </Panel>
+                    </div>
                 </div>
             </Container>
         </PageTransition>

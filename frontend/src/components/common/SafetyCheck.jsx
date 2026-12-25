@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
-import { Crosshair, RotateCw } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Crosshair, RotateCw, ShieldCheck } from 'lucide-react';
 import api, { getErrorMessage } from '../../utils/api';
 import { getCurrentLocation } from '../../utils/helpers';
-import { SEVERITY_COLORS, OPEN_STATUSES } from '../../utils/constants';
-import { Button } from '../ui';
+import { OPEN_STATUSES } from '../../utils/constants';
+import { Button, SeverityBars, Spinner } from '../ui';
+import { Dialog } from '../ui/Dialog';
 import { EASE } from '../ui/motion';
 
 const LEVELS = {
-    safe: { label: 'Looks calm', color: '#2F9E6E' },
-    caution: { label: 'Stay alert', color: '#C98A12' },
-    unsafe: { label: 'Elevated risk', color: '#D7262E' }
+    safe: { label: 'Looks calm', color: '#0F7B5A', body: 'Few or no open incidents near you.' },
+    caution: { label: 'Stay alert', color: '#956300', body: 'There are open incidents near you.' },
+    unsafe: { label: 'Elevated risk', color: '#D3212F', body: 'Serious incidents are open near you. Avoid them if you can.' }
 };
 
 // Score open incidents within 2 km of the user (100 = nothing nearby)
@@ -24,10 +25,9 @@ const score = (incidents) => {
     return { value, level, open };
 };
 
-const RADIUS = 52;
-const CIRC = 2 * Math.PI * RADIUS;
-
+// Button that opens a dialog and checks open incidents around the user
 const SafetyCheck = () => {
+    const [open, setOpen] = useState(false);
     const [state, setState] = useState('idle'); // idle | checking | done | error
     const [result, setResult] = useState(null);
     const [error, setError] = useState('');
@@ -49,69 +49,47 @@ const SafetyCheck = () => {
     const level = result && LEVELS[result.level];
 
     return (
-        <section className="border-t border-line pt-6 lg:border-t-0 lg:pt-0">
-            <p className="eyebrow mb-2">Nearby safety</p>
-            <h2 className="text-xl font-semibold tracking-tight">Am I safe here?</h2>
-            <p className="mt-1.5 text-sm text-ink-muted">Checks open incidents within 2 km of your location.</p>
-
-            <AnimatePresence mode="wait">
-                {state === 'done' && result ? (
-                    <motion.div
-                        key="result"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.4, ease: EASE }}
-                        className="mt-6"
-                    >
-                        <div className="flex items-center gap-5">
-                            <svg width="120" height="120" viewBox="0 0 120 120" className="-rotate-90" role="img" aria-label={`Safety score ${result.value} out of 100`}>
-                                <circle cx="60" cy="60" r={RADIUS} fill="none" stroke="#E6E3DC" strokeWidth="6" />
-                                <motion.circle
-                                    cx="60" cy="60" r={RADIUS} fill="none" stroke={level.color} strokeWidth="6" strokeLinecap="round"
-                                    strokeDasharray={CIRC}
-                                    initial={{ strokeDashoffset: CIRC }}
-                                    animate={{ strokeDashoffset: CIRC * (1 - result.value / 100) }}
-                                    transition={{ duration: 1.2, ease: EASE }}
-                                />
-                            </svg>
-                            <div>
-                                <div className="font-display text-4xl font-semibold tabular-nums">{result.value}</div>
-                                <div className="text-sm font-medium" style={{ color: level.color }}>{level.label}</div>
-                            </div>
+        <>
+            <Button variant="outline" onClick={() => setOpen(true)}><ShieldCheck className="h-[18px] w-[18px]" /> Am I safe here?</Button>
+            <Dialog
+                open={open}
+                onClose={() => setOpen(false)}
+                icon={ShieldCheck}
+                title="Am I safe here?"
+                description="Checks for open incidents within 2 km of where you are."
+                footer={
+                    <Button onClick={check} loading={state === 'checking'} className="w-full" data-autofocus>
+                        {state === 'done' ? <><RotateCw className="h-[18px] w-[18px]" /> Check again</> : state === 'checking' ? 'Checking your area' : <><Crosshair className="h-[18px] w-[18px]" /> {state === 'error' ? 'Try again' : 'Use my location'}</>}
+                    </Button>
+                }
+            >
+                {state === 'checking' && !result && <Spinner label="Finding you" className="!py-8" />}
+                {state === 'error' && <p className="rounded-lg bg-siren-soft px-4 py-3 font-medium text-siren-deep" role="alert">{error}</p>}
+                {state !== 'error' && result && (
+                    <div aria-live="polite">
+                        <div className="flex items-end justify-between gap-4">
+                            <div className="font-display text-3xl font-bold leading-tight" style={{ color: level.color }}>{level.label}</div>
+                            <div className="text-ink-muted"><span className="font-semibold text-ink">{result.value}</span> of 100</div>
                         </div>
-
-                        <div className="mt-6 border-t border-line">
-                            {result.open.length === 0 ? (
-                                <p className="py-4 text-sm text-ink-muted">No open incidents nearby.</p>
-                            ) : (
-                                <ul>
-                                    {result.open.slice(0, 5).map(i => (
-                                        <li key={i._id} className="border-b border-line">
-                                            <Link to={`/incident/${i._id}`} className="flex items-center gap-3 py-3 text-sm hover:text-signal">
-                                                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: SEVERITY_COLORS[i.severity] }} />
-                                                <span className="truncate">{i.title}</span>
-                                            </Link>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
+                        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-mist-deep">
+                            <motion.div className="h-full rounded-full" style={{ background: level.color }} initial={{ width: 0 }} animate={{ width: `${result.value}%` }} transition={{ duration: 0.8, ease: EASE }} />
                         </div>
-                        <button onClick={check} className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-muted hover:text-ink">
-                            <RotateCw className="h-3.5 w-3.5" /> Check again
-                        </button>
-                    </motion.div>
-                ) : (
-                    <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-5">
-                        <Button variant="outline" onClick={check} loading={state === 'checking'}>
-                            {state !== 'checking' && <Crosshair className="h-4 w-4" />}
-                            {state === 'checking' ? 'Checking your area…' : 'Check my area'}
-                        </Button>
-                        {state === 'error' && <p className="mt-3 text-sm text-sev-critical">{error}</p>}
-                    </motion.div>
+                        <p className="mt-3 text-ink-muted">{level.body}</p>
+                        {result.open.length > 0 && (
+                            <ul className="mt-4 border-t border-line">
+                                {result.open.slice(0, 5).map(i => (
+                                    <li key={i._id} className="border-b border-line last:border-b-0">
+                                        <Link to={`/incident/${i._id}`} className="flex items-center gap-3 py-3 font-medium hover:text-beacon">
+                                            <SeverityBars severity={i.severity} /> <span className="truncate">{i.title}</span>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
                 )}
-            </AnimatePresence>
-        </section>
+            </Dialog>
+        </>
     );
 };
 

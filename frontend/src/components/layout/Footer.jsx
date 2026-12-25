@@ -1,44 +1,33 @@
 import { Link } from 'react-router-dom';
-import { Logo } from './Navbar';
+import useAuthStore from '../../stores/authStore';
+import Logo from './Logo';
 
-const COLUMNS = [
-    { title: 'Product', links: [['/dashboard', 'Live feed'], ['/map', 'Incident map'], ['/analytics', 'Analytics'], ['/report', 'Report an incident']] },
-    { title: 'Account', links: [['/login', 'Log in'], ['/signup', 'Create account'], ['/profile', 'Profile'], ['/admin', 'Responder console']] },
-    { title: 'About', links: [['/contact', 'Contact'], ['/privacy', 'Privacy'], ['/terms', 'Terms']] }
-];
-
-const Footer = () => (
-    <footer className="mt-24 border-t border-line">
-        <div className="mx-auto grid max-w-page gap-12 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_repeat(3,1fr)]">
-            <div className="max-w-xs">
-                <Logo />
-                <p className="mt-4 text-sm leading-relaxed text-ink-muted">
-                    Community-powered incident reporting. Report what you see, confirm what others see, and help responders act faster.
-                </p>
-                <p className="mt-5 text-[13px] font-medium text-signal">
-                    In a life-threatening emergency, call 112 / 911 first.
-                </p>
-            </div>
-            {COLUMNS.map(col => (
-                <div key={col.title}>
-                    <h3 className="eyebrow mb-4">{col.title}</h3>
-                    <ul className="space-y-2.5">
-                        {col.links.map(([to, label]) => (
-                            <li key={to}>
-                                <Link to={to} className="link-underline text-sm text-ink-soft hover:text-ink">{label}</Link>
-                            </li>
+const Footer = () => {
+    const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+    const links = [
+        ['/dashboard', 'Dashboard'], ['/map', 'Map'], ['/analytics', 'Analytics'], ['/report', 'Report an incident'],
+        ...(isAuthenticated ? [['/profile', 'Profile']] : [['/login', 'Log in'], ['/signup', 'Sign up']]),
+        ['/contact', 'Contact'], ['/privacy', 'Privacy'], ['/terms', 'Terms']
+    ];
+    return (
+        <footer className="mt-16 bg-navy text-white">
+            <div className="battenburg" aria-hidden="true" />
+            <div className="flex flex-col gap-8 px-5 py-10 sm:px-8 lg:flex-row lg:items-start lg:justify-between xl:px-12">
+                <div>
+                    <Logo light />
+                    <p className="mt-4 text-white/75">In a life-threatening emergency, call 112 or 911 first.</p>
+                </div>
+                <nav aria-label="Footer">
+                    <ul className="flex max-w-2xl flex-wrap gap-x-7 gap-y-3 lg:justify-end">
+                        {links.map(([to, label]) => (
+                            <li key={to}><Link to={to} className="font-medium text-white/85 underline-offset-4 hover:text-white hover:underline">{label}</Link></li>
                         ))}
                     </ul>
-                </div>
-            ))}
-        </div>
-        <div className="border-t border-line">
-            <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-3 px-5 py-6 text-[13px] text-ink-faint sm:px-8">
-                <span>© {new Date().getFullYear()} Incident Tracker</span>
-                <span className="font-mono text-[11px] uppercase tracking-[0.14em]">Built for faster response</span>
+                    <p className="mt-6 text-[15px] text-white/60 lg:text-right">© {new Date().getFullYear()} Incident Tracker</p>
+                </nav>
             </div>
-        </div>
-    </footer>
-);
+        </footer>
+    );
+};
 
 export default Footer;

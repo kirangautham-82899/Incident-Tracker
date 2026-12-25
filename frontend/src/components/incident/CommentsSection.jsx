@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUp, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useAuthStore from '../../stores/authStore';
 import api, { getErrorMessage } from '../../utils/api';
 import socketService from '../../utils/socket';
 import { formatRelativeTime, sameId } from '../../utils/helpers';
-import { RoleTag } from '../ui';
+import { Avatar, Button, IconButton, Input, LoginLink, RoleTag } from '../ui';
+import { ConfirmDialog } from '../ui/Dialog';
 import { EASE } from '../ui/motion';
 
 const CommentsSection = ({ incidentId }) => {
@@ -16,6 +16,7 @@ const CommentsSection = ({ incidentId }) => {
     const [newComment, setNewComment] = useState('');
     const [isSending, setIsSending] = useState(false);
     const [isFetching, setIsFetching] = useState(true);
+    const [deleting, setDeleting] = useState(null); // comment awaiting confirmation
 
     useEffect(() => {
         let cancelled = false;
@@ -75,77 +76,61 @@ const CommentsSection = ({ incidentId }) => {
 
     return (
         <section>
-            <h3 className="eyebrow mb-5">Updates & comments · {comments.length}</h3>
+            <h3 className="mb-3 text-xl">Updates and comments</h3>
 
             {isAuthenticated ? (
-                <form onSubmit={handleSubmit} className="relative mb-2">
-                    <input
-                        type="text"
-                        value={newComment}
-                        maxLength={500}
-                        onChange={(e) => setNewComment(e.target.value)}
-                        placeholder="Add an update or ask a question…"
-                        aria-label="Comment"
-                        className="field rounded-full py-3 pl-5 pr-14"
-                        disabled={isSending}
-                    />
-                    <button
-                        type="submit"
-                        disabled={isSending || !newComment.trim()}
-                        aria-label="Post comment"
-                        className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-ink text-paper transition-all hover:scale-105 disabled:scale-90 disabled:opacity-20"
-                    >
-                        <ArrowUp className="h-4 w-4" />
-                    </button>
+                <form onSubmit={handleSubmit} className="flex gap-2">
+                    <Input value={newComment} maxLength={500} onChange={(e) => setNewComment(e.target.value)} placeholder="Add an update or ask a question" aria-label="Comment" />
+                    <Button type="submit" loading={isSending} disabled={!newComment.trim()}>Post</Button>
                 </form>
             ) : (
-                <p className="mb-2 text-sm text-ink-muted">
-                    <Link to="/login" className="link-underline font-medium text-ink">Log in</Link> to post an update.
-                </p>
+                <p className="text-ink-muted"><LoginLink>Log in</LoginLink> to post an update.</p>
             )}
 
             {isFetching ? (
-                <p className="py-6 text-sm text-ink-muted">Loading comments…</p>
+                <p className="py-5 text-ink-muted">Loading comments</p>
             ) : comments.length === 0 ? (
-                <p className="py-6 text-sm text-ink-muted">No updates yet.</p>
+                <p className="py-5 text-ink-muted">No updates yet.</p>
             ) : (
-                <ul>
+                <ul className="mt-2">
                     <AnimatePresence initial={false}>
                         {comments.map((comment) => (
                             <motion.li
                                 key={comment._id}
-                                layout
+                                layout="position"
                                 initial={{ opacity: 0, y: -6 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, height: 0 }}
-                                transition={{ duration: 0.35, ease: EASE }}
-                                className="group flex gap-3 border-b border-line py-4"
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 0.25, ease: EASE }}
+                                className="flex gap-3 border-b border-line py-4 last:border-b-0"
                             >
-                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper-deep font-display text-sm font-semibold text-ink-soft">
-                                    {comment.userName?.charAt(0).toUpperCase()}
-                                </span>
+                                <Avatar name={comment.userName} />
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-sm font-semibold">{comment.userName}</span>
-                                        <RoleTag role={comment.userRole} />
-                                        <span className="text-[12px] text-ink-faint">{formatRelativeTime(comment.createdAt)}</span>
+                                        <span className="font-semibold">{comment.userName}</span>
+                                        {comment.userRole !== 'citizen' && <RoleTag role={comment.userRole} />}
+                                        <span className="text-[15px] text-ink-muted">{formatRelativeTime(comment.createdAt)}</span>
                                     </div>
-                                    <p className="mt-1 break-words text-[15px] leading-relaxed text-ink-soft">{comment.content}</p>
+                                    <p className="break-words leading-relaxed text-ink-soft">{comment.content}</p>
                                 </div>
                                 {(sameId(comment.userId, user) || user?.role === 'admin') && (
-                                    <button
-                                        onClick={() => handleDelete(comment._id)}
-                                        className="self-start rounded-full p-1.5 text-ink-faint opacity-0 transition-opacity hover:text-sev-critical focus:opacity-100 group-hover:opacity-100"
-                                        aria-label="Delete comment"
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                    </button>
+                                    <IconButton label="Delete comment" onClick={() => setDeleting(comment)} className="hover:!text-siren"><Trash2 className="h-[18px] w-[18px]" /></IconButton>
                                 )}
                             </motion.li>
                         ))}
                     </AnimatePresence>
                 </ul>
             )}
+
+            <ConfirmDialog
+                open={Boolean(deleting)}
+                onClose={() => setDeleting(null)}
+                onConfirm={() => handleDelete(deleting._id)}
+                icon={Trash2}
+                title="Delete this comment?"
+                description="It will be removed for everyone. This cannot be undone."
+                confirmLabel="Delete comment"
+            />
         </section>
     );
 };

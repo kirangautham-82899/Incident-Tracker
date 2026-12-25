@@ -13,8 +13,8 @@ export default defineConfig({
         name: 'Incident Tracker',
         short_name: 'IncidentTracker',
         description: 'Real-Time Incident Reporting Platform',
-        theme_color: '#3b82f6',
-        background_color: '#0f172a',
+        theme_color: '#10306E',
+        background_color: '#EFF3F9',
         display: 'standalone',
         icons: [
           { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }

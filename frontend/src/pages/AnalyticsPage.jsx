@@ -5,12 +5,7 @@ import { PageTransition } from '../components/ui/motion';
 const AnalyticsPage = () => (
     <PageTransition>
         <Container>
-            <PageHeader
-                eyebrow="Analytics"
-                title="How the community"
-                accent="is responding."
-                description="Incident volume, severity and response times, updated automatically as reports come in."
-            />
+            <PageHeader title="Analytics" description="How many incidents are reported, how serious they are and how fast they are handled." />
             <AnalyticsPanel />
         </Container>
     </PageTransition>
